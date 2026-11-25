@@ -1,0 +1,7 @@
+# The C major scale: the white keys from C4 (middle C) up to C5 and back.
+# Do Re Mi Fa Sol La Si Do. Listen to how each step climbs.
+title C major scale
+tempo 70
+
+C4 D4 E4 F4 | G4 A4 B4 C5:2 | R
+C5 B4 A4 G4 | F4 E4 D4 C4:2

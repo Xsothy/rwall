@@ -1,0 +1,53 @@
+# RWall
+
+A lightweight live wallpaper for Windows, built on top of a plain wallpaper, with Rust for
+performance. One repo for the engine, the Windows app, the website and the services around it.
+
+```
+rwall/
+├── Cargo.toml              Rust workspace
+├── crates/
+│   ├── core/               rwall-core: everything that decides how a scene looks — config and
+│   │                       presets, weather looks, light and colour grade, leaves (sway), water
+│   │                       mask (motion), sky, the renderer and shader.wgsl. No window, desktop,
+│   │                       sound or video code. Live weather is behind the `net` feature.
+│   ├── web/                rwall-web: the core in a browser <canvas> (WebAssembly; WebGPU, with
+│   │                       WebGL2 as the fallback)
+│   └── desktop/            rwall.exe: the wallpaper itself, with the files it ships (bundled
+│                           pictures, piano sheets, widgets, sounds). See its README.
+├── apps/
+│   ├── settings/           rwall Settings (Tauri 2 + Svelte), the Settings window
+│   ├── site/               rwall.lorsothy.app (TanStack Start, prerendered). Its try pages
+│   │                       (/themes/<id>/try) run crates/web, built by the site's own build.
+│   └── web-preview/        a bare local test page for crates/web
+├── installer/              Inno Setup script and build-setup.cmd
+├── docs/                   plans
+└── server/stats/           the site's anonymous usage events (Node + Drizzle + Postgres)
+```
+
+The Windows app moved here from `Workspace\Tools\wallpaper` on 2026-11-21. That folder is kept
+as the old copy; build and edit here. For now `crates/desktop` still has its own copies of the
+engine modules that `crates/core` also has, and `apps/settings` borrows modules from
+`crates/desktop` with `#[path]`. Switching both to `crates/core` is a later step.
+
+## Commands
+
+| What | Command |
+|---|---|
+| Check the core for Windows and the browser | `cargo check -p rwall-core` and `cargo check -p rwall-core --target wasm32-unknown-unknown` |
+| Test the Windows app and Settings | `npm --prefix apps/settings run build` once, then `cargo test -p rwall -p rwall-settings` |
+| Build the installer to `installer/output` | `installer\build-setup.cmd` |
+| Run the site locally (builds the engine first) | `npm run site:dev` |
+| Build the site (engine, pages, 404) to `apps/site/dist/client` | `npm run site:build` |
+| Bare engine test page | `node apps/web-preview/build.mjs`, then `node apps/web-preview/serve.mjs` |
+
+Building the engine for the browser needs Rust's `wasm32-unknown-unknown` target and
+`wasm-bindgen-cli` at the version in `Cargo.lock` (`apps/site/scripts/build-wasm.mjs` checks it
+and says what to install). Building the installer needs Node and ffmpeg (for the piano
+recordings, fetched once into `crates/desktop/piano-samples`) and Inno Setup 6
+(`winget install JRSoftware.InnoSetup`).
+
+Never run a test build of `rwall.exe` without `--settings`: starting it replaces the running
+wallpaper, and `--quit` stops whichever one is running.
+
+Deploying the site, the theme packs on R2 and the stats service: see `apps/site/README.md`.

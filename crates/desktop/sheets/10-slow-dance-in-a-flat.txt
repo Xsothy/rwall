@@ -1,0 +1,27 @@
+# Slow Dance in A flat: an original ballad for rwall (free to use and share).
+# A gentle sway in 12/8: each beat here is a dotted quarter, split in three
+# (1/3 = one eighth note). The left hand plays the chord, the right hand the tune.
+title Slow Dance in A flat
+tempo 63
+
+# Verse
+Ab3+Eb4+C5:1   Bb4:1/3 C5:1/3 Eb5:1/3   Db5:1   C5:1                # Ab
+G3+Eb4+Bb4:1   C5:2/3 Bb4:1/3   G4:1   Eb4:1                         # Eb/G
+F3+C4+Ab4:1    Ab4:1/3 Bb4:1/3 C5:1/3   F5:1.5   Eb5:0.5              # Fm
+Db3+Ab3+F4+Db5:2   C5:1   Bb4:1                                       # Db
+Bb3+F4+Db5:1   C5:1/3 Db5:1/3 F5:1/3   Eb5:1   Db5:1                  # Bbm
+Eb3+G4+Bb4:1   Bb4:1/3 C5:1/3 Db5:1/3   Eb5:1   G4+Bb4+Eb5:1          # Eb
+Ab3+Eb4+C5:1.5   Ab4:0.5   Bb4:1   C5:1                               # Ab
+Eb3+Ab4+Bb4+Eb5:2   Eb3+G4+Bb4+Eb5:2                                  # Eb sus, Eb
+
+# Chorus: higher and fuller
+Db3+F4+Ab4+F5:1   Eb5:1/3 F5:1/3 Ab5:1/3   F5:1   Eb5:1               # Db
+C3+Eb4+Ab4+Eb5:1   C5:1   Eb5:1   Ab5:1                               # Ab/C
+Bb3+Db4+F4+Db5:1   C5:1/3 Db5:1/3 Eb5:1/3   F5:1   Bb4:1              # Bbm
+Eb3+G4+Bb4+Eb5:2   Db5:1   C5:1                                       # Eb
+F3+Ab4+C5+F5:1   Eb5:1   C5+Eb5:1   Ab4+C5:1                          # Fm
+Db3+F4+Ab4+Db5:1   Eb5:1   F5:1   Ab5:1                               # Db
+Eb3+G4+Bb4+Eb5+G5:2   F5:1   Eb5+G5:1                                 # Eb
+
+# Last chord: let it ring
+Ab3+Eb4+Ab4+C5+Eb5+Ab5:4                                              # Ab

@@ -1,0 +1,9 @@
+# Ear training: each note of the scale, with silence in between.
+# Turn "Names" off on the piano and try to name each note before you look.
+title Ear training (C to C)
+tempo 60
+
+C4:2 R  D4:2 R  E4:2 R  F4:2 R
+G4:2 R  A4:2 R  B4:2 R  C5:2 R
+# always come back to C, so your ear has a "home" to compare with
+C4:2 R  E4:2 R  C4:2 R  G4:2 R  C4:2 R  A4:2 R  C4:2 R  C5:2

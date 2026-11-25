@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RWall live preview</title>
+<style>
+  :root { --ground:#10151C; --panel:#18202A; --ink:#E5EAF0; --muted:#93A0AF; --line:#27313D; --sun:#EE9C4A; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 16px; }
+  h1 { margin: 0; font-size: 22px; }
+  h1 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
+  .stage { position: relative; aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--muted); background: rgba(0,0,0,.55); }
+  .msg[hidden] { display: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .row > b { min-width: 74px; color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; }
+  button, select, input[type=file]::file-selector-button { font: inherit; color: var(--ink); background: #222c38; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button[aria-pressed=true] { background: var(--sun); color: #1A1206; border-color: var(--sun); font-weight: 600; }
+  input[type=range] { flex: 1; min-width: 200px; accent-color: var(--sun); }
+  output { font-family: Consolas, monospace; min-width: 56px; }
+  .info { font: 13px/1.6 Consolas, monospace; color: var(--muted); white-space: pre-wrap; }
+  label.file { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>RWall live preview <small>rwall-core in the browser · everything runs on this computer</small></h1>
+  <div class="stage">
+    <canvas id="c" width="1280" height="720"></canvas>
+    <div class="msg" id="msg">Loading…</div>
+  </div>
+  <div class="panel">
+    <div class="row"><b>Theme</b>
+      <select id="theme"></select>
+      <span class="info" id="themeNote"></span>
+    </div>
+    <div class="row"><b>Time</b>
+      <button data-time="360">Dawn</button><button data-time="720">Day</button><button data-time="1080">Dusk</button><button data-time="1260">Night</button>
+      <input id="time" type="range" min="0" max="1439" value="720" aria-label="Time of day"><output id="timeOut">12:00</output>
+    </div>
+    <div class="row"><b>Weather</b><span id="weather"></span></div>
+    <div class="row"><b>Wind</b>
+      <button id="windAuto" aria-pressed="true">Look's own</button>
+      <input id="wind" type="range" min="-2" max="2" step="0.05" value="0.2" aria-label="Wind"><output id="windOut">auto</output>
+    </div>
+    <div class="row"><b>Your own</b>
+      <label class="file">Day <input type="file" accept="image/*" data-slot="day"></label>
+      <label class="file">Dawn <input type="file" accept="image/*" data-slot="dawn"></label>
+      <label class="file">Dusk <input type="file" accept="image/*" data-slot="dusk"></label>
+      <label class="file">Night <input type="file" accept="image/*" data-slot="night"></label>
+      <label class="file">Mask <input type="file" accept="image/*" data-slot="mask"></label>
+      <button id="useOwn">Show my pictures</button>
+    </div>
+  </div>
+  <div class="panel info" id="info">…</div>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

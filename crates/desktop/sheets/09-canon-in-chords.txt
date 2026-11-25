@@ -1,0 +1,22 @@
+# Canon in D, by Johann Pachelbel (around 1680). Public domain.
+# Arranged in chords: almost every step plays several keys at once (joined with +).
+# The same 8 chords repeat three times, getting bigger each time:
+#   D  A  Bm  F#m  G  D  G  A
+# Wait mode is good practice: it waits until you hold every key of the chord.
+title Canon in chords
+tempo 60
+
+# 1. Calm: bass + three-note chord + the tune on top (5 keys)
+D3+D4+F#4+A4+F#5:2   A3+C#4+E4+A4+E5:2   B3+D4+F#4+B4+D5:2   F#3+C#4+F#4+A4+C#5:2
+G3+D4+G4+B4:2        D3+D4+F#4+A4:2      G3+D4+G4+B4:2       A3+C#4+E4+A4+C#5:2
+
+# 2. Moving: the bass holds the beat, the chords answer it (2 to 4 keys per step)
+D3+A3:1 D4+F#4+A4+D5:1   A3+E4:1 C#4+E4+A4+C#5:1   B3+F#4:1 D4+F#4+B4+D5:1   F#3+C#4:1 C#4+F#4+A4+C#5:1
+G3+D4:1 D4+G4+B4+D5:1    D3+A3:1 D4+F#4+A4+F#5:1   G3+D4:1 D4+G4+B4+G5:1     A3+E4:1 C#4+E4+A4+E5:1
+
+# 3. Full: six keys at once, the tune doubled in octaves
+D3+A3+D4+F#4+F#5+A5:2    A3+E4+A4+C#5+E5+A5:2      B3+F#4+B4+D5+F#5+B5:2     F#3+C#4+F#4+A4+C#5+F#5:2
+G3+D4+G4+B4+D5+G5:2      D3+A3+D4+F#4+A4+D5:2      G3+D4+G4+B4+D5+B5:2       A3+E4+A4+C#5+E5+C#6:2
+
+# Ending: one last big D major chord
+D3+A3+D4+F#4+A4+D5+F#5+A5:4

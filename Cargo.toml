@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/web", "crates/desktop", "crates/update", "apps/settings/src-tauri"]
+
+[workspace.package]
+version = "0.8.0"
+edition = "2021"
+
+[workspace.dependencies]
+wgpu = { version = "24", default-features = false, features = ["wgsl"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp"] }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+bytemuck = { version = "1", features = ["derive"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,13 @@
+# Chords: notes joined with + sound together.
+# Each chord is played broken first (one note at a time), then together.
+# C major (C E G) sounds bright, A minor (A C E) sounds sad.
+title First chords: C, F, G, Am
+tempo 80
+
+C4 E4 G4 C4+E4+G4:2 R      # C major
+F3 A3 C4 F3+A3+C4:2 R      # F major
+G3 B3 D4 G3+B3+D4:2 R      # G major
+A3 C4 E4 A3+C4+E4:2 R      # A minor
+
+# a small progression: C - G - Am - F - C
+C4+E4+G4:2 G3+B3+D4:2 A3+C4+E4:2 F3+A3+C4:2 C4+E4+G4:4

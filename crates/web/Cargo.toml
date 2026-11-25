@@ -1,0 +1,17 @@
+[package]
+name = "rwall-web"
+version.workspace = true
+edition.workspace = true
+description = "RWall in the browser: the shared core drawing a theme into a canvas (WebGPU, WebGL2 fallback)"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rwall-core = { path = "../core" }
+wgpu = { workspace = true, features = ["webgpu", "webgl"] }
+image = { workspace = true }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+console_error_panic_hook = "0.1"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement", "console"] }

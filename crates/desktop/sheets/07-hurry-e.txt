@@ -1,0 +1,36 @@
+# Hurry, E! An original show-off piece: hammered E notes, big chords and runs.
+# Fast and loud. Try the speed button to slow it down first, then work up.
+# Stays inside C3..C6, the keys shown by default.
+title Hurry, E!
+tempo 168
+
+# 1. The E won't stop
+E5:0.5 E5:0.5 E5:0.5 E5:0.5 | E5:0.5 E5:0.5 D5:0.5 E5:0.5 | A3+E5:1 R:1
+E5:0.5 E5:0.5 E5:0.5 E5:0.5 | F5:0.5 E5:0.5 D5:0.5 C5:0.5 | A3+E4+C5:2
+
+# 2. It brings friends
+E5:0.5 G5:0.5 E5:0.5 C5:0.5 | E5:0.5 G5:0.5 A5:1 | F3+A4+E5:1 R:1
+E5:0.5 D5:0.5 C5:0.5 B4:0.5 | A4:0.5 B4:0.5 C5:0.5 D5:0.5 | E3+B4+E5:2
+
+# 3. Left hand joins (bass struck again under every pair)
+A3+E5:0.5 E5:0.5 A3+E5:0.5 E5:0.5 | F3+F5:0.5 E5:0.5 F3+D5:0.5 C5:0.5
+G3+D5:0.5 D5:0.5 G3+D5:0.5 D5:0.5 | E3+E5:0.5 D5:0.5 E3+C5:0.5 B4:0.5
+A3+C5+E5:1 F3+C5+F5:1 | G3+D5+G5:1 E3+B4+G#5:1 | A3+C5+A5:2
+
+# 4. Panic run up, panic run down
+A3:0.5 B3:0.5 C4:0.5 D4:0.5 | E4:0.5 F4:0.5 G4:0.5 A4:0.5
+B4:0.5 C5:0.5 D5:0.5 E5:0.5 | F5:0.5 G5:0.5 A5:0.5 B5:0.5 | C6:1 R:1
+C6:0.5 B5:0.5 A5:0.5 G5:0.5 | F5:0.5 E5:0.5 D5:0.5 C5:0.5
+B4:0.5 A4:0.5 G#4:0.5 A4:0.5 | E4+A4+E5:2
+
+# 5. Twice as many Es
+E5:0.25 E5:0.25 E5:0.25 E5:0.25 E5:0.25 E5:0.25 E5:0.25 E5:0.25
+A3+C5+E5:1 R:1
+E5:0.25 E5:0.25 E5:0.25 E5:0.25 F5:0.25 E5:0.25 D5:0.25 E5:0.25
+F3+A4+F5:1 G3+B4+G5:1
+
+# 6. Big finish
+A3+E4+A4+C5+E5:1 A3+E4+A4+C5+E5:1 | F3+C4+F4+A4+F5:1 G3+D4+G4+B4+G5:1
+E3+B3+E4+G#4+E5:2 R:1
+A3+C4+E4+A4+C5+E5:0.5 R:0.5 A3+C4+E4+A4+C5+E5:0.5 R:0.5
+C3+A3+C4+E4+A4+C5+E5+A5:4

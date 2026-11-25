@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "version": "9.9.0",
+  "date": "2026-11-28",
+  "title": "Test release",
+  "notes": [
+    "First note",
+    "Second note"
+  ],
+  "tips": [
+    "A tip"
+  ],
+  "release_url": "https://rwall.lorsothy.app/releases/9.9.0",
+  "installer_url": "https://s3.lorsothy.app/rwall/installers/rwall-setup-9.9.0.exe",
+  "size": 20000,
+  "sha256": "2f7c06c11ae8773025de62a6eee9c83c0638a2b80c2b47363227d4676f1a9eff",
+  "min_supported": "0.5.0",
+  "future_field": {
+    "readers": "must ignore this"
+  }
+}

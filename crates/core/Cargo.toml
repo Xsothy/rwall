@@ -1,0 +1,29 @@
+[package]
+name = "rwall-core"
+version.workspace = true
+edition.workspace = true
+
+[features]
+default = []
+# live weather: airport reports (METAR) and the Open-Meteo forecast, on a background thread
+net = ["dep:ureq", "dep:serde_json"]
+
+[dependencies]
+wgpu = { workspace = true }
+image = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }
+bytemuck = { workspace = true }
+ureq = { version = "2", features = ["json"], optional = true }
+serde_json = { version = "1", optional = true }
+
+# DX12 on Windows (the desktop app); WebGPU, with WebGL2 as the fallback, in a browser
+[target.'cfg(windows)'.dependencies]
+wgpu = { workspace = true, features = ["dx12"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { workspace = true, features = ["webgpu", "webgl"] }
+
+# tests only: shader.wgsl is checked with the same parser wgpu uses
+[dev-dependencies]
+naga = { version = "24.0.0", features = ["wgsl-in"] }

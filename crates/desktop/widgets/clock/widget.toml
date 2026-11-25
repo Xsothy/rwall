@@ -1,0 +1,33 @@
+name = "Clock"
+description = "Internet-synced time and date, plus as many time zones as you like. Drag it anywhere."
+version = "2.0.0"
+author = "rwall"
+api = 2
+entry = "widget.wasm"
+draggable = true
+
+[[settings]]
+key = "zones"
+label = "Other time zones"
+type = "zones"
+default = "Europe/London, America/New_York"
+help = "Shown under the clock. Names like Asia/Tokyo; add =Name for your own label (Asia/Tokyo=Tokyo office)."
+
+[[settings]]
+key = "home"
+label = "Main time zone"
+type = "text"
+default = ""
+help = "The big time. Empty uses Windows' time zone; set one (Asia/Phnom_Penh) if Windows' zone is wrong."
+
+[[settings]]
+key = "h24"
+label = "24-hour time"
+type = "switch"
+default = true
+
+[[settings]]
+key = "seconds"
+label = "Seconds"
+type = "switch"
+default = true

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "version": "0.8.0",
+  "date": "2026-11-26",
+  "title": "🔔 RWall 0.8.0 — Updates come to you",
+  "notes": [
+    "🔔 RWall tells you when a new version is out, with a notification and a blue dot on the widget",
+    "⬇️ One click on Update now: it downloads, installs and restarts the wallpaper, and keeps your settings",
+    "🔒 Updates are signed, so RWall only installs real RWall updates"
+  ],
+  "tips": [
+    "Open Settings → Updates: it shows the version you have. Click **Check now** to look for a newer one any time.",
+    "From now on, when a new version is out, RWall tells you with a small notification and a blue dot on the weather widget. Click **Update now** and it installs by itself.",
+    "Not now? Click **Later** (it asks again in 7 days) or **Skip this version**.",
+    "Don't want checks at all? Switch off **Check for updates** in Settings → Updates."
+  ],
+  "release_url": "https://rwall.lorsothy.app/releases/0.8.0",
+  "installer_url": "https://s3.lorsothy.app/rwall/installers/rwall-setup-0.8.0.exe",
+  "size": 35086608,
+  "sha256": "e81fbde0de76b9c68c583ad6ead9e8be7fd456532fcc44c9e9e4dfa4f2a92abf"
+}

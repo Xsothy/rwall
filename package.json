@@ -1,0 +1,9 @@
+{
+  "name": "rwall",
+  "private": true,
+  "scripts": {
+    "site:dev": "npm --prefix apps/site run dev",
+    "site:build": "npm --prefix apps/site run build",
+    "site:typecheck": "npm --prefix apps/site run typecheck"
+  }
+}

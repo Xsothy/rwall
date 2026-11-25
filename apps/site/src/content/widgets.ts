@@ -1,0 +1,137 @@
+import type { CodeBlock, Widget } from './types'
+
+// The /widgets page. Facts come from RWall's widgets/README.md, widgets/clock/widget.toml,
+// the 0.6.0 changelog (widgets arrived then) and installer/rwall.iss, which copies the
+// widgets folder (with each widget's source, without target/ and Cargo.lock) into the install.
+// Pack sizes come from release/widgets/summary.json (npm run widgets).
+
+export const widgets: Widget[] = [
+  {
+    id: 'clock',
+    name: 'Clock',
+    description: 'Internet-synced time and date, plus as many time zones as you like. Drag it anywhere.',
+    version: '2.0.0',
+    // widget.toml says author = "rwall". TODO(owner): a real author name, if wanted.
+    author: 'RWall',
+    draggable: true,
+    settings: [
+      {
+        key: 'zones',
+        label: 'Other time zones',
+        type: 'zones',
+        default: 'Europe/London, America/New_York',
+        help: 'Shown under the clock. Names like Asia/Tokyo; add =Name for your own label (Asia/Tokyo=Tokyo office).',
+      },
+      {
+        key: 'home',
+        label: 'Main time zone',
+        type: 'text',
+        default: '',
+        help: "The big time. Empty uses Windows' time zone; set one (Asia/Phnom_Penh) if Windows' zone is wrong.",
+      },
+      { key: 'h24', label: '24-hour time', type: 'switch', default: true },
+      { key: 'seconds', label: 'Seconds', type: 'switch', default: true },
+    ],
+    file: 'rwall-widget-clock-2.0.0.zip',
+    sizeBytes: 8120,
+    bundled: true,
+  },
+]
+
+/** The RWall version that brought widgets (0.6.0 changelog). */
+export const widgetsSince = '0.6.0'
+
+export const widgetIntro =
+  'RWall has a widget system: widgets are small add-ons that sit on top of your live wallpaper. Add as many as you like, from a .zip or a folder, right in rwall Settings.'
+
+/** What a widget is, under the intro. */
+export const widgetWhat: string[] = [
+  'A widget is a small program that draws itself on the desktop, on top of the wallpaper. It runs inside RWall in a sandbox (WebAssembly): it can draw, read the time (any time zone) and its own settings, and nothing else: no files, no network, no other programs.',
+]
+
+// Labels checked against the settings app: schema.js (Widgets page: "Add widgets", "Show it",
+// "Size", "Place"), Group.svelte ("Import .zip…", "Import folder…", "Open widgets folder",
+// "Remove widget") and Row.svelte ("Move back").
+export const importSteps: string[] = [
+  'Open **rwall Settings** → **Widgets**. Under "Add widgets", click **Import .zip…** or **Import folder…**.',
+  'The zip may hold the widget files at its root or in one folder. RWall checks it (`widget.toml`, the module) and copies it to its widgets folder.',
+  'The widget gets its own card on the page. Switch on **Show it** to put it on the desktop; **Size** makes it bigger or smaller, and its own settings sit under that.',
+  'Drag it on the desktop to move it (if the widget lets you), to any screen: RWall remembers where you put it. **Move back** returns it to the top left.',
+  'Importing a widget that is already there updates it. **Remove widget** (click it twice) deletes it and its settings.',
+]
+
+/** The [widgets.<id>] table that Settings → Widgets writes, folded away under the import steps. */
+export const enableToml: CodeBlock = {
+  lang: 'toml',
+  summary: 'Advanced: edit wallpaper.toml directly',
+  text: `# [widgets.<folder name>]
+[widgets.clock]
+enabled = true  # Show it
+scale = 1.0     # Size, 0.5..3
+# x, y: written when you drag it
+# (leave out: top left)
+x = 120
+y = 80`,
+}
+
+export const shareNote =
+  'To share yours: zip the folder holding `widget.toml` and `widget.wasm` (the source is optional).'
+
+export const folderLayout: CodeBlock = {
+  lang: 'text',
+  text: `widgets/
+  clock/
+    widget.toml
+    widget.wasm
+    src/...`,
+}
+
+/** What each entry of folderLayout is, listed under it (kept out of the block so it fits a phone). */
+export const folderNotes: string[] = [
+  "`clock/`: the folder name is the widget's id.",
+  '`widget.toml`: what it is.',
+  '`widget.wasm`: its code (a WebAssembly module).',
+  '`src/...`: its source (optional, not read by RWall).',
+]
+
+// Comments sit on their own lines, at most ~42 characters, so the block fits a phone screen.
+export const tomlExample: CodeBlock = {
+  lang: 'toml',
+  summary: 'Advanced: widget.toml',
+  text: `# name and description: shown in Settings
+name = "Clock"
+description = "Time and date."
+version = "1.0.0"
+author = "you"
+# the interface; RWall refuses newer ones
+api = 2
+entry = "widget.wasm"  # default
+# used only without a \`hit\` export
+draggable = true
+
+# settings shown in Settings -> Widgets,
+# saved to [widgets.<id>].<key> (api 2)
+[[settings]]
+key = "zones"
+label = "Other time zones"
+# text | switch | zones | select
+# (select takes options = [...])
+type = "zones"
+default = "Europe/London, America/New_York"
+help = "Shown under the clock."`,
+}
+
+export const buildCommands: CodeBlock = {
+  lang: 'bash',
+  text: `rustup target add wasm32-unknown-unknown
+cargo build --release --target wasm32-unknown-unknown`,
+}
+
+export const makeYourOwn: string[] = [
+  'Any language that compiles to a plain `wasm32` WebAssembly module works (Rust, C, Zig, AssemblyScript, …). The widget draws with a few calls RWall provides (rectangles, circles, rings, lines, text), in design pixels that RWall scales for the screen.',
+  'The Clock is a Rust crate. Build it with the commands below and copy `target/wasm32-unknown-unknown/release/clock.wasm` to `widget.wasm`. RWall picks up a changed widget the next time its settings change or it restarts.',
+  'A call that runs too long, or a module that asks for more than 16 MB of memory, is stopped, and the widget is switched off with a line in rwall.log saying why.',
+]
+
+export const fullGuideNote =
+  'The full guide, with every function a widget exports and every call RWall provides, is the `README.md` in RWall\'s `widgets` folder, which the installer puts next to the widgets.'

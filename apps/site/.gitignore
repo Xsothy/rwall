@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+
+# build outputs
+dist/
+# RWall engine for the browser, made by scripts/build-wasm.mjs from crates/web
+src/preview/
+.output/
+.vinxi/
+.tanstack/
+.nitro/
+*.tsbuildinfo
+
+# theme packs (uploaded to the download host, not committed)
+release/
+
+# never commit installers or binaries
+*.exe
+*.msi
+
+# local / editor
+.env
+.env.*
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

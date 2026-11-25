@@ -1,0 +1,17 @@
+[package]
+name = "clock"
+version = "1.0.0"
+edition = "2021"
+description = "rwall clock widget"
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
+
+# a widget builds on its own, not as part of the rwall engine
+[workspace]

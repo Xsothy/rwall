@@ -1,0 +1,12 @@
+/target/
+node_modules/
+dist/
+*.exe
+/apps/web-preview/pkg/
+/apps/web-preview/themes/
+rwall.log
+# recorded piano notes: fetched by crates/desktop/tools/fetch-piano-samples.mjs (build-setup.cmd)
+/crates/desktop/piano-samples/
+/crates/desktop/widgets/*/target/
+/apps/settings/src-tauri/gen/schemas/
+/installer/output/

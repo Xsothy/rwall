@@ -1,0 +1,25 @@
+[Unit]
+Description=RWall site usage collector
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+User=rwall_stats
+Group=rwall_stats
+WorkingDirectory=/opt/rwall-stats
+ExecStart=/usr/bin/node src/server.ts
+Environment=NODE_ENV=production PORT=8177
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

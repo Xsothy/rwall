@@ -1,0 +1,50 @@
+title My Song (full)
+tempo 189
+#unit eighth
+#key Ab
+
+# ===== VOCAL =====
+# Ab
+R:9 Eb4 F4 Ab4 | Ab4:3 R:6 C5:0.5 Bb4:0.5 Ab4 C5
+# Fm7                          Dbsus2
+C5:3 R:6 Bb4 C5 C5 | C5:0.5 Bb4:0.5 Ab4 Ab4 Ab4:3 R:3 Ab4 Bb4 C5
+# Eb                                         Ab
+Bb4:3 R:3 R:2.5 Ab4:0.5 C5 Bb4 Ab4:0.5 C5:0.5 | C5:3 R:6 Eb5:2 C5
+# page 2
+# Fm7                                        Dbsus2
+Ab4 Ab4:2 Ab4:3 R:2.5 Ab4:0.5 Ab4 Bb4 C5 | Db5:2 Db5 C5 Bb4 Bb4 Ab4:3 Ab4 Bb4 C5
+# Eb (N.C.)                                  Ab
+Bb4:5 Ab4:0.5 Bb4:0.5 Eb5 Eb5 Eb5 F5 Bb4 Bb4 | C5:2 Bb4 C5:2 Bb4 C5:3 C5 Bb4 Ab4
+# Fm7                          Db
+C5:2 Bb4 C5:3 C5:3 C5 Bb4 Ab4 | Db5:3 C5:1.5 Bb4:0.5 Ab4 Ab4:3 Eb4:3
+# Ab                           Eb
+C5:4 Db5 C5 Bb4:2 C5 Bb4 Ab4:2
+
+# ===== PIANO (right + left hand) =====
+# bar 1 Ab
+Ab2+Eb4+Ab4+C5:9 Ab2+Eb4 Ab2+F4 Ab2+Ab4+C5+Eb5
+# bar 2 Ab
+Ab2+Eb4+Ab4+C5 Ab2+Eb4+Ab4+C5 Ab2+Eb4+Ab4+C5 Ab2+Eb4+Ab4+C5 Ab2+Eb4+Ab4+C5 Ab2+Eb4+Ab4+C5 Ab2+Eb4+Ab4+C5 Ab2+Eb4+Ab4+C5 Ab2+Ab4+Eb5 Ab2+Bb4+Eb5 Ab2+Ab4 Ab2+C5+Eb5
+# bar 3 Fm7
+F2+Eb4+Ab4+C5 F2+Eb4+Ab4+C5 F2+Eb4+Ab4+C5 F2+Eb4+Ab4+C5 F2+Eb4+Ab4+C5 F2+Eb4+Ab4+C5 F2+Eb4+Ab4+C5 F2+Eb4+Ab4+C5 F2+Eb4+Ab4+C5 F2+Eb4+Bb4 F2+Eb4+C5 F2+Eb4+C5
+# bar 4 Dbsus2
+Db3+Eb4+Ab4+Db5 Db3+Eb4+Ab4+Db5 Db3+Eb4+Ab4+Db5 Db3+Eb4+Ab4+Db5 Db3+Eb4+Ab4+Db5 Db3+Eb4+Ab4+Db5 Db3+Ab3+Eb4+Ab4 Db3+Ab3+Eb4+Ab4 Db3+Ab3+Eb4+Ab4 Db3+Eb4+Bb4 Db3+Eb4+C5 Db3+Eb4+C5
+# bar 5 Eb
+Eb3+Eb4+G4+Bb4 Eb3+Eb4+G4+Bb4 Eb3+Eb4+G4+Bb4 Eb3+Eb4+G4+Bb4 Eb3+Eb4+G4+Bb4 Eb3+Eb4+G4+Bb4 Eb3+Eb4+G4+Bb4 Eb3+Eb4+G4+Bb4 Eb3+Eb4+G4+Bb4 Eb3+G4+Ab4+Bb4+C5:3
+# bar 6 Ab
+Ab2+Ab4+C5+Eb5 Ab2+Ab4+C5+Eb5 Ab2+Ab4+C5+Eb5 Ab2+Ab4+C5+Eb5 Ab2+Ab4+C5+Eb5 Ab2+Ab4+C5+Eb5 Ab2+Ab4+C5+Eb5 Ab2+Ab4+C5+Eb5 Ab2+Ab4+C5+Eb5 Ab2+Eb4+Ab4+Eb5 Ab2+Eb4+Ab4+C5 Ab2+Eb4+Ab4+C5
+# page 2
+# bar 7 Fm7
+F2+Ab3+Eb4 F2+Ab3+Eb4 F2+Ab3+Eb4 F2+Ab3+Eb4 F2+Ab3+Eb4 F2+Ab3+Eb4 F2+Ab3+Eb4+Ab4 F2+Ab3+Eb4+Ab4 F2+Ab3+Eb4+Ab4 F2+Eb4+Bb4 F2+Eb4+C5 F2+Eb4+C5
+# bar 8 Dbsus2
+Db3+Eb4+Bb4+Db5 Db3+Eb4+Bb4+Db5 Db3+Eb4+Bb4+Db5 Db3+Eb4+Bb4+Db5 Db3+Eb4+Ab4+C5 Db3+Eb4+Ab4+C5 Db3+Eb4+Ab4+C5 Db3+Eb4+Ab4+C5 Db3+Eb4+Ab4+C5 Db3+Eb4+Bb4 Db3+Eb4+C5 Db3+Eb4+C5
+# bar 9 Eb (N.C.)
+Eb3+Eb4+G4+Bb4 Eb3+Eb4+G4+Bb4 Eb3+Eb4+G4+Bb4 Eb3+Eb4+Ab4+Bb4 Eb3+Eb4+Ab4+Bb4 Eb3+Eb4+Ab4+Bb4 G4+Bb4+Eb5 Eb5 Eb5 Eb3+F5 Bb4 Bb4
+# bar 10 Ab
+Ab2+Eb4+Ab4+C5:2 Ab2+Bb4 Ab2+Eb4+Ab4+C5:2 Ab2+Bb4 Ab2+Eb4+Ab4+C5:3 Ab2+Eb4+Ab4+C5 Ab2+Bb4 Ab2+Ab4
+# bar 11 Fm7
+F2+Eb4+Ab4+C5:2 F2+Bb4 F2+Eb4+Ab4+C5:3 F2+Eb4+Ab4+C5:3 F2+Eb4+Ab4+C5 F2+Bb4 F2+Ab4
+# bar 12 Db
+Db2+F4+Ab4+Db5:3 Db2+F4+Ab4+C5:1.5 Db2+Bb4:0.5 Db2+Ab4 Db2+Db4+F4+Ab4:3 Db2+Ab3+Db4+Eb4:3
+# bar 13 Ab -> Eb
+Ab2+Eb4+Ab4+C5:3 Ab2+Eb4+Ab4+C5 Ab2+Db5 Bb2+C5 Eb3+Eb4+G4+Bb4:2 Eb3+Eb4+Ab4+C5 Eb3+Bb4 Eb3+Ab4:2

@@ -1,0 +1,30 @@
+# Flight of the Bumblebee, by Nikolai Rimsky-Korsakov (1900). Public domain.
+# The opening, arranged for this piano: the bee dives down in non-stop
+# chromatic runs, then buzzes around E. Written from memory and simplified,
+# so check a public-domain score (imslp.org) if you want it exact.
+# Very fast: start with the speed button turned down.
+title Flight of the Bumblebee (opening)
+tempo 144
+
+# The dive: down four octaves, every half step
+E5:0.25 D#5:0.25 D5:0.25 C#5:0.25 D5:0.25 C#5:0.25 C5:0.25 B4:0.25
+C5:0.25 B4:0.25 A#4:0.25 A4:0.25 G#4:0.25 G4:0.25 F#4:0.25 F4:0.25
+E4:0.25 D#4:0.25 D4:0.25 C#4:0.25 D4:0.25 C#4:0.25 C4:0.25 B3:0.25
+C4:0.25 B3:0.25 A#3:0.25 A3:0.25 G#3:0.25 G3:0.25 F#3:0.25 F3:0.25
+
+# The buzz around E (left hand marks each bar)
+A3+E4:0.25 D#4:0.25 D4:0.25 C#4:0.25 C4:0.25 F4:0.25 E4:0.25 D#4:0.25
+E4:0.25 D#4:0.25 D4:0.25 C#4:0.25 C4:0.25 C#4:0.25 D4:0.25 D#4:0.25
+A3+E4:0.25 D#4:0.25 D4:0.25 C#4:0.25 C4:0.25 F4:0.25 E4:0.25 D#4:0.25
+E4:0.25 F4:0.25 E4:0.25 D#4:0.25 D4:0.25 C#4:0.25 C4:0.25 B3:0.25
+
+# The same buzz an octave up
+A3+E5:0.25 D#5:0.25 D5:0.25 C#5:0.25 C5:0.25 F5:0.25 E5:0.25 D#5:0.25
+E5:0.25 D#5:0.25 D5:0.25 C#5:0.25 C5:0.25 C#5:0.25 D5:0.25 D#5:0.25
+A3+E5:0.25 D#5:0.25 D5:0.25 C#5:0.25 C5:0.25 F5:0.25 E5:0.25 D#5:0.25
+E5:0.25 F5:0.25 E5:0.25 D#5:0.25 D5:0.25 C#5:0.25 C5:0.25 B4:0.25
+
+# Climbing back up, then the bee flies off
+A4:0.25 A#4:0.25 B4:0.25 C5:0.25 C#5:0.25 D5:0.25 D#5:0.25 E5:0.25
+F5:0.25 F#5:0.25 G5:0.25 G#5:0.25 A5:0.25 A#5:0.25 B5:0.25 C6:0.25
+A3+C5+E5+A5:1 R:1
