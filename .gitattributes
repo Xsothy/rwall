@@ -1,0 +1,4 @@
+# Signed files: their exact bytes matter, never convert line endings.
+apps/site/public/update/** -text
+crates/update/tests/data/** -text
+crates/update/keys/** -text
