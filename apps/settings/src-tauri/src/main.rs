@@ -382,8 +382,11 @@ async fn import_widget(app: State<'_, App>, kind: String) -> Result<Value, Strin
         let (folder, name) = if src.is_dir() {
             (src.clone(), src.file_name().and_then(|s| s.to_str()).unwrap_or("widget").to_string())
         } else {
-            std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-            unzip_widget(&src, &tmp)?
+            // unpack beside (not above) the staging folder below: copying a folder into
+            // itself never ends (it overflowed the stack for zips with files at the root)
+            let unpacked = tmp.join("unpacked");
+            std::fs::create_dir_all(&unpacked).map_err(|e| e.to_string())?;
+            unzip_widget(&src, &unpacked)?
         };
         // install under the cleaned name: copy into a folder of that name first
         let id = widgetpack::clean_id(&name);

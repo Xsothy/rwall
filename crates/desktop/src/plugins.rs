@@ -9,6 +9,9 @@ use crate::widget::{Canvas, Face, Fonts, Rgba};
 use crate::widgetpack::Package;
 use image::RgbaImage;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
 use wasmi::{Caller, Config, Engine, Extern, Linker, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc};
 
 /// Work allowed per call (wasm instructions, roughly). A clock uses a few thousand.
@@ -19,6 +22,71 @@ const MEMORY: usize = 16 << 20;
 const MAX_SIZE: f32 = 2000.0;
 /// Longest string a widget can pass.
 const MAX_TEXT: usize = 4096;
+
+/// Largest feed body handed to a widget.
+const MAX_FEED: u64 = 16 << 10;
+
+/// A widget's `[feed]`: fetched on a background thread, read by the `feed` import.
+struct FeedShared {
+    url: String,
+    minutes: u32,
+    /// the bearer key (from the setting `key_setting` names); empty = none
+    key: Mutex<String>,
+    /// the last good body
+    body: Mutex<Option<String>>,
+    /// 0 waiting, 1 ok, 2 last fetch failed (body is older), 3 key refused (401/403), 4 no key set
+    status: AtomicI32,
+    /// bumped when the key changes, so the thread fetches again at once
+    generation: AtomicU64,
+}
+
+/// Fetches the feed until the widget is unloaded (the last `Arc` is dropped).
+fn feed_thread(feed: Weak<FeedShared>, needs_key: bool) {
+    use std::io::Read;
+    let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(20)).build();
+    loop {
+        let Some(f) = feed.upgrade() else { return };
+        let generation = f.generation.load(Ordering::SeqCst);
+        let key = f.key.lock().map(|k| k.clone()).unwrap_or_default();
+        if needs_key && key.is_empty() {
+            f.status.store(4, Ordering::SeqCst);
+        } else {
+            let mut req = agent.get(&f.url).set("Accept", "text/plain").set("User-Agent", "rwall-widget");
+            if !key.is_empty() {
+                req = req.set("Authorization", &format!("Bearer {key}"));
+            }
+            let status = match req.call() {
+                Ok(resp) => {
+                    let mut text = String::new();
+                    if resp.into_reader().take(MAX_FEED).read_to_string(&mut text).is_ok() {
+                        if let Ok(mut b) = f.body.lock() {
+                            *b = Some(text);
+                        }
+                        1
+                    } else {
+                        2
+                    }
+                }
+                Err(ureq::Error::Status(401 | 403, _)) => 3,
+                Err(_) => 2,
+            };
+            // a key change while fetching: this answer was for the old key
+            if f.generation.load(Ordering::SeqCst) == generation {
+                f.status.store(status, Ordering::SeqCst);
+            }
+        }
+        let wait = u64::from(f.minutes.clamp(1, 24 * 60)) * 60;
+        drop(f);
+        for _ in 0..wait {
+            std::thread::sleep(Duration::from_secs(1));
+            match feed.upgrade() {
+                None => return,
+                Some(f) if f.generation.load(Ordering::SeqCst) != generation => break,
+                Some(_) => {}
+            }
+        }
+    }
+}
 
 /// What `hit` answered.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -46,6 +114,10 @@ struct Host {
     options: toml::Table,
     /// widget.toml `[[settings]]`: their defaults fill keys the file leaves out
     defaults: Vec<crate::widgetpack::SettingDef>,
+    /// widget.toml `[feed]` (api 3)
+    feed: Option<Arc<FeedShared>>,
+    /// the setting holding the feed's key
+    feed_key_setting: String,
 }
 
 pub struct Plugin {
@@ -103,6 +175,14 @@ fn setting_text(v: &toml::Value) -> String {
         toml::Value::Array(a) => a.iter().map(setting_text).collect::<Vec<_>>().join(","),
         other => other.to_string(),
     }
+}
+
+/// The feed's bearer key from the widget's settings (trimmed; empty when not set).
+fn feed_key(options: &toml::Table, setting: &str) -> String {
+    if setting.is_empty() {
+        return String::new();
+    }
+    options.get(setting).map(setting_text).unwrap_or_default().trim().to_string()
 }
 
 fn linker(engine: &Engine) -> Result<Linker<Host>, wasmi::Error> {
@@ -164,6 +244,19 @@ fn linker(engine: &Engine) -> Result<Linker<Host>, wasmi::Error> {
         }
         text.len().min(i32::MAX as usize) as i32
     })?;
+    // api 3: the feed rwall fetches for the widget
+    l.func_wrap("rwall", "feed", |mut c: Caller<'_, Host>, out: i32, cap: i32| -> i32 {
+        let Some(text) = c.data().feed.as_ref().and_then(|f| f.body.lock().ok().and_then(|b| b.clone())) else { return -1 };
+        let Some(mem) = c.get_export("memory").and_then(Extern::into_memory) else { return -1 };
+        let n = text.len().min(cap.max(0) as usize);
+        if mem.write(&mut c, out.max(0) as usize, &text.as_bytes()[..n]).is_err() {
+            return -1;
+        }
+        text.len() as i32
+    })?;
+    l.func_wrap("rwall", "feed_status", |c: Caller<'_, Host>| -> i32 {
+        c.data().feed.as_ref().map_or(0, |f| f.status.load(Ordering::SeqCst))
+    })?;
     l.func_wrap("rwall", "log", |mut c: Caller<'_, Host>, ptr: i32, len: i32| {
         if let Some(s) = read_str(&c, ptr, len) {
             let logs = &mut c.data_mut().logs;
@@ -188,7 +281,23 @@ impl Plugin {
         cfg.consume_fuel(true);
         let engine = Engine::new(&cfg);
         let module = Module::new(&engine, &wasm).map_err(|e| format!("not a valid WebAssembly module: {e}"))?;
-        let host = Host { size: (100.0, 100.0), cmds: Vec::new(), fonts, limits: StoreLimitsBuilder::new().memory_size(MEMORY).build(), logs: Vec::new(), options: with_defaults(options, &pkg.manifest.settings), defaults: pkg.manifest.settings.clone() };
+        let options = with_defaults(options, &pkg.manifest.settings);
+        let feed_key_setting = pkg.manifest.feed.as_ref().map(|f| f.key_setting.clone()).unwrap_or_default();
+        let feed = pkg.manifest.feed.as_ref().map(|f| {
+            let shared = Arc::new(FeedShared {
+                url: f.url.clone(),
+                minutes: f.minutes,
+                key: Mutex::new(feed_key(&options, &feed_key_setting)),
+                body: Mutex::new(None),
+                status: AtomicI32::new(0),
+                generation: AtomicU64::new(0),
+            });
+            let weak = Arc::downgrade(&shared);
+            let needs_key = !feed_key_setting.is_empty();
+            let _ = std::thread::Builder::new().name(format!("feed-{}", pkg.id)).spawn(move || feed_thread(weak, needs_key));
+            shared
+        });
+        let host = Host { size: (100.0, 100.0), cmds: Vec::new(), fonts, limits: StoreLimitsBuilder::new().memory_size(MEMORY).build(), logs: Vec::new(), options, defaults: pkg.manifest.settings.clone(), feed, feed_key_setting };
         let mut store = Store::new(&engine, host);
         store.limiter(|h| &mut h.limits);
         store.set_fuel(FUEL).map_err(|e| e.to_string())?;
@@ -215,6 +324,16 @@ impl Plugin {
     pub fn set_options(&mut self, options: toml::Table) {
         let h = self.store.data_mut();
         h.options = with_defaults(options, &h.defaults);
+        if let Some(f) = &h.feed {
+            let key = feed_key(&h.options, &h.feed_key_setting);
+            if let Ok(mut k) = f.key.lock() {
+                if *k != key {
+                    *k = key;
+                    f.status.store(0, Ordering::SeqCst);
+                    f.generation.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+        }
     }
 
     pub fn fonts(&self) -> Option<Rc<Fonts>> {
@@ -271,6 +390,14 @@ impl Plugin {
             2 => Hit::Click,
             _ => Hit::None,
         })
+    }
+
+    /// Tests: what the feed thread would have fetched.
+    #[cfg(test)]
+    fn put_feed(&mut self, status: i32, body: Option<&str>) {
+        let f = self.store.data().feed.clone().expect("widget has a [feed]");
+        *f.body.lock().unwrap() = body.map(str::to_string);
+        f.status.store(status, Ordering::SeqCst);
     }
 
     pub fn click(&mut self, x: f32, y: f32) -> Result<(), String> {
@@ -337,6 +464,42 @@ mod tests {
             p.set_options(toml::from_str("zones = \"UTC=London (UTC), UTC+7=Phnom Penh, UTC+9=Tokyo, UTC-5=New York\"").unwrap());
             p.draw(&f, 2.0).unwrap().0.save(out).unwrap();
         }
+    }
+
+    #[test]
+    fn a_feed_reaches_the_widget() {
+        // draw returns feed(...) * 10 + feed_status()
+        let wat = r#"(module
+            (import "rwall" "feed" (func $feed (param i32 i32) (result i32)))
+            (import "rwall" "feed_status" (func $status (result i32)))
+            (memory (export "memory") 1)
+            (func (export "draw") (result i32)
+              (i32.add (i32.mul (call $feed (i32.const 0) (i32.const 64)) (i32.const 10)) (call $status))))"#;
+        let dir = std::env::temp_dir().join(format!("rwall-widget-feed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("widget.toml"),
+            "name = \"f\"\napi = 3\n[feed]\nurl = \"https://example.invalid/x\"\nkey_setting = \"key\"\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("widget.wasm"), wat::parse_str(wat).unwrap()).unwrap();
+        let pkg = widgetpack::load(&dir).unwrap();
+        let f = fonts();
+        let mut p = Plugin::load_with(&pkg, None, toml::Table::new()).unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(p.draw(&f, 1.0).unwrap().1, -10 + 4, "no body yet, no key set");
+        p.put_feed(1, Some("hello"));
+        assert_eq!(p.draw(&f, 1.0).unwrap().1, 50 + 1, "the body's length, ok");
+        p.put_feed(3, Some("hello"));
+        assert_eq!(p.draw(&f, 1.0).unwrap().1, 50 + 3, "key refused, older body kept");
+    }
+
+    #[test]
+    fn a_feed_must_be_https() {
+        let dir = std::env::temp_dir().join(format!("rwall-widget-httpfeed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("widget.toml"), "name = \"x\"\napi = 3\n[feed]\nurl = \"http://example.com/\"\n").unwrap();
+        assert!(widgetpack::load(&dir).unwrap_err().contains("https"));
     }
 
     #[test]

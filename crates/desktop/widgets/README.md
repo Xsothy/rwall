@@ -2,7 +2,8 @@
 
 A widget is a small program that draws itself on the desktop, on top of the wallpaper.
 It runs inside rwall in a sandbox (WebAssembly): it can draw, read the time (any time
-zone) and its own settings, and nothing else: no files, no network, no other programs.
+zone), its own settings and the one feed its widget.toml names, and nothing else: no
+files, no other network, no other programs.
 
 ## Importing a widget
 
@@ -57,6 +58,20 @@ help = "Shown under the clock."
 The widget reads a setting with `setting` (below); when the file doesn't set it, it gets
 the `default` from here.
 
+### A feed (api 3)
+
+```toml
+[feed]
+url = "https://example.com/my-data"   # https only; fixed here, the widget can't change it
+key_setting = "key"                   # optional: this setting's value is sent as
+                                      # Authorization: Bearer <value>
+minutes = 10                          # how often (default 15)
+```
+
+rwall fetches the URL on its own thread (at most 16 KB, as text) and fetches again at once
+when the key setting changes. The widget reads the last good answer with `feed` and how the
+last fetch went with `feed_status`.
+
 ### Turning it on: wallpaper.toml
 
 Settings -> Widgets does this. By hand:
@@ -69,7 +84,7 @@ x = 120               # where it is, in screen pixels; written when you drag it
 y = 80                # (leave both out: top left of the main screen)
 ```
 
-## The interface (api 2; api 1 widgets still run)
+## The interface (api 3; api 1 and 2 widgets still run)
 
 Plain WebAssembly: any language that compiles to a `wasm32` module works (Rust, C, Zig,
 AssemblyScript, ...). Units are **design pixels**: rwall multiplies them by the screen's
@@ -105,6 +120,8 @@ a player only on its title bar, a fixed overlay never.
 | `utc_ms` | `() -> f64` | **api 2.** Internet-corrected UTC, ms since 1970 |
 | `zone` | `(name_ptr, name_len, out_ptr: i32) -> i32` | **api 2.** Time in a zone: writes 9 `i32` (the 8 of `time`, then the UTC offset in minutes). `name`: an IANA name (`Asia/Tokyo`), `UTC+7` / `GMT-3:30`, or empty = Windows' zone. Returns 1, or 0 while rwall is still looking the zone up (draw "loading", ask again next draw). |
 | `sync` | `(out_ptr: i32)` | **api 2.** Writes 3 `i32`: state (0 = not synced yet, PC clock; 1 = internet time; 2 = synced before, last check failed), how far the PC clock is off in ms (+ = slow), seconds since the last good check (-1 = never) |
+| `feed` | `(out_ptr, cap: i32) -> i32` | **api 3.** The last good feed body into `out`, at most `cap` bytes. Returns its full length, -1 while there is none. |
+| `feed_status` | `() -> i32` | **api 3.** 0 = not fetched yet, 1 = ok, 2 = last fetch failed (`feed` has the older answer), 3 = the key was refused (401/403), 4 = no key set |
 | `setting` | `(key_ptr, key_len, out_ptr, cap: i32) -> i32` | **api 2.** The widget's `[widgets.<id>].<key>` as text (lists joined with commas, `true`/`false`, numbers) into `out`, at most `cap` bytes. Returns its full length, -1 if not set and no default. |
 
 Everything is drawn on a transparent canvas, in order, anti-aliased.

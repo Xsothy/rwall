@@ -7,7 +7,25 @@ use std::path::{Path, PathBuf};
 
 /// The interface version this rwall implements (`api` in widget.toml).
 /// 2 added internet time, time zones and settings (`utc_ms`, `zone`, `sync`, `setting`).
-pub const API: u32 = 2;
+/// 3 added a feed: one HTTPS URL from widget.toml that rwall fetches for it (`feed`, `feed_status`).
+pub const API: u32 = 3;
+
+/// `[feed]` in widget.toml (api 3): rwall fetches this one URL every `minutes` and hands the
+/// widget the text. The widget itself still has no network and can't change the URL.
+#[derive(Deserialize, Clone, Debug)]
+pub struct Feed {
+    /// must be https://
+    pub url: String,
+    /// a `[[settings]]` key whose value is sent as `Authorization: Bearer <value>` (optional)
+    #[serde(default)]
+    pub key_setting: String,
+    #[serde(default = "fifteen")]
+    pub minutes: u32,
+}
+
+fn fifteen() -> u32 {
+    15
+}
 
 /// One `[[settings]]` entry of widget.toml: shown in Settings -> Widgets and saved to
 /// `[widgets.<id>].<key>`, where the widget reads it with the `setting` import.
@@ -52,6 +70,9 @@ pub struct Manifest {
     /// settings the widget offers (api 2)
     #[serde(default)]
     pub settings: Vec<SettingDef>,
+    /// data rwall fetches for the widget (api 3)
+    #[serde(default)]
+    pub feed: Option<Feed>,
 }
 
 fn one() -> u32 {
@@ -102,6 +123,11 @@ pub fn load(dir: &Path) -> Result<Package, String> {
     let manifest: Manifest = toml::from_str(&text).map_err(|e| format!("widget {id}: widget.toml: {e}"))?;
     if manifest.api > API {
         return Err(format!("widget {id}: needs a newer rwall (widget api {}, this rwall has {API})", manifest.api));
+    }
+    if let Some(feed) = &manifest.feed {
+        if !feed.url.starts_with("https://") || feed.url.chars().any(char::is_whitespace) {
+            return Err(format!("widget {id}: [feed] url must be an https:// address"));
+        }
     }
     Ok(Package { id, dir: dir.to_path_buf(), manifest })
 }
@@ -175,6 +201,13 @@ mod tests {
         )
         .unwrap();
         assert_eq!((m.settings[0].kind.as_str(), m.settings[0].key.as_str()), ("zones", "zones"));
+    }
+
+    #[test]
+    fn feed_parses_with_defaults() {
+        let m: super::Manifest = toml::from_str("name = \"S\"\napi = 3\n[feed]\nurl = \"https://example.com/x\"\n").unwrap();
+        let f = m.feed.unwrap();
+        assert_eq!((f.url.as_str(), f.minutes, f.key_setting.as_str()), ("https://example.com/x", 15, ""));
     }
 
     #[test]

@@ -13,6 +13,21 @@ import type { Release } from './types'
 
 export const releases: Release[] = [
   {
+    version: '0.8.1',
+    date: '2026-11-26', // TODO(release): the day it ships
+    title: 'RWall 0.8.1', // TODO(release): headline from the release post
+    file: 'rwall-setup-0.8.1.exe',
+    sizeBytes: 0, // filled by: node scripts/release.mjs prepare
+    sha256: '', // filled by: node scripts/release.mjs prepare
+    kickstart: [],
+    sections: [
+      {
+        heading: '✨ New',
+        items: [], // TODO(release): the changelog, in the owner's words
+      },
+    ],
+  },
+  {
     version: '0.8.0',
     date: '2026-11-26',
     title: '🔔 RWall 0.8.0 — Updates come to you',
