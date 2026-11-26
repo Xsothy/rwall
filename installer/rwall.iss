@@ -9,16 +9,19 @@
 #define AppVersion "0.8.0"
 #define Root ".."
 #define AppId "{{6C2D1B6E-6A43-4C1E-9E5A-1F0B7E2C4A11}"
-#define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppId}_is1"
+; [Code] strings are not unescaped like [Setup] values, so the key name has a single brace.
+#define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\{6C2D1B6E-6A43-4C1E-9E5A-1F0B7E2C4A11}_is1"
 #define ExeRoot Root + "\target\release"
+#define RunName "rwall"
 #else
 ; TEST build: different AppId, name, and folder so it installs beside the real one for testing.
 #define AppName "rwall-test"
 #define AppVersion "0.7.0-test"
 #define Root ".."
-#define AppId "{{TEST-6C2D-1B6E-6A43-4C1E-9E5A-1F0B7E2C4A11}}"
-#define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppId}_is1"
+#define AppId "{{0E6F4B2A-7C1D-4F3E-9B8A-2D5C6E7F8A90}"
+#define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\{0E6F4B2A-7C1D-4F3E-9B8A-2D5C6E7F8A90}_is1"
 #define ExeRoot Root + "\installer\test-stubs"
+#define RunName "rwall-test"
 #endif
 
 [Setup]
@@ -74,8 +77,8 @@ Name: "{userdesktop}\rwall Settings"; Filename: "{app}\rwall.exe"; Parameters: "
 ; same value the Settings window's "Start with Windows" switch uses
 ; Written only on fresh install (via Tasks: startup and Check: FreshInstall).
 ; An unconditional ValueType:none entry ensures uninstall always removes it.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "rwall"; ValueData: """{app}\rwall.exe"""; Tasks: startup
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "rwall"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#RunName}"; ValueData: """{app}\rwall.exe"""; Tasks: startup
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#RunName}"; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{app}\rwall.exe"; Description: "Start the wallpaper now"; Flags: nowait postinstall skipifsilent
@@ -149,7 +152,7 @@ begin
         Sleep(500);
       end;
       // /WHATSNEW=1 opens Settings on the What's new page
-      if GetCommandLineParam('/WHATSNEW', WhatsnewFlag) and (WhatsnewFlag = '1') then
+      if GetCommandLineParam('WHATSNEW', WhatsnewFlag) and (WhatsnewFlag = '1') then
       begin
         Exec(ExpandConstant('{app}\rwall.exe'), '--settings whatsnew', '', SW_HIDE, ewNoWait, Code);
       end;

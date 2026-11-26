@@ -4,25 +4,28 @@ version.workspace = true
 edition.workspace = true
 
 [features]
-default = []
+# `render` (the GPU renderer and shader.wgsl) is on unless a crate that only needs the config,
+# light and picture maths turns it off (default-features = false), like the Settings app
+default = ["render"]
+render = ["dep:wgpu", "dep:bytemuck"]
 # live weather: airport reports (METAR) and the Open-Meteo forecast, on a background thread
 net = ["dep:ureq", "dep:serde_json"]
 
 [dependencies]
-wgpu = { workspace = true }
+wgpu = { workspace = true, optional = true }
 image = { workspace = true }
 serde = { workspace = true }
 toml = { workspace = true }
-bytemuck = { workspace = true }
+bytemuck = { workspace = true, optional = true }
 ureq = { version = "2", features = ["json"], optional = true }
 serde_json = { version = "1", optional = true }
 
 # DX12 on Windows (the desktop app); WebGPU, with WebGL2 as the fallback, in a browser
 [target.'cfg(windows)'.dependencies]
-wgpu = { workspace = true, features = ["dx12"] }
+wgpu = { workspace = true, features = ["dx12"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wgpu = { workspace = true, features = ["webgpu", "webgl"] }
+wgpu = { workspace = true, features = ["webgpu", "webgl"], optional = true }
 
 # tests only: shader.wgsl is checked with the same parser wgpu uses
 [dev-dependencies]

@@ -590,7 +590,7 @@ fn write(queue: &wgpu::Queue, tex: &wgpu::Texture, img: &image::RgbaImage) {
 
 /// Small, blurred copy of only the bright parts of the image (computed once per image).
 /// Its alpha holds the brightness of each spot's surroundings, for Shadows / Highlights.
-pub(crate) fn bloom(img: &image::RgbaImage) -> image::RgbaImage {
+pub fn bloom(img: &image::RgbaImage) -> image::RgbaImage {
     let w = (img.width() / 8).clamp(1, 320);
     let h = (w as u64 * img.height() as u64 / img.width().max(1) as u64).max(1) as u32;
     let small = image::imageops::resize(img, w, h, image::imageops::FilterType::Triangle);

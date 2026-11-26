@@ -26,16 +26,18 @@ rwall/
 ```
 
 The Windows app moved here from `Workspace\Tools\wallpaper` on 2026-11-21. That folder is kept
-as the old copy; build and edit here. For now `crates/desktop` still has its own copies of the
-engine modules that `crates/core` also has, and `apps/settings` borrows modules from
-`crates/desktop` with `#[path]`. Switching both to `crates/core` is a later step.
+as the old copy; build and edit here. One engine: `crates/desktop` and `apps/settings` use
+`crates/core` for config and presets, light, sky, leaves, water, live weather and (the desktop
+app only) the renderer, like `crates/web`. Settings turns the core's `render` feature off, so it
+has no GPU code. The desktop-only files Settings still borrows from `crates/desktop` with
+`#[path]` (doc, desktop, ambience, synth, video, widget, widgetpack, piano) stay for now.
 
 ## Commands
 
 | What | Command |
 |---|---|
 | Check the core for Windows and the browser | `cargo check -p rwall-core` and `cargo check -p rwall-core --target wasm32-unknown-unknown` |
-| Test the Windows app and Settings | `npm --prefix apps/settings run build` once, then `cargo test -p rwall -p rwall-settings` |
+| Test the Windows app and Settings | `npm --prefix apps/settings run build` once, then `cargo test -p rwall -p rwall-settings -p rwall-core` |
 | Build the installer to `installer/output` | `installer\build-setup.cmd` |
 | Run the site locally (builds the engine first) | `npm run site:dev` |
 | Build the site (engine, pages, 404) to `apps/site/dist/client` | `npm run site:build` |

@@ -39,6 +39,16 @@ so far (2026-11-21/23). Build Phase 1 from here.
   required (no default path; `Documents` is a git folder, so the old default would be refused),
   passphrase >= 12 chars, `--passphrase-file`, backup, lost/leaked key.
 
+- Installer fixes after 0.8.0 (2026-11-26, ship in 0.8.1). The 0.8.0 installer had them wrong:
+  - `FreshInstall` looked for `{{6C2D…}_is1` (the doubled brace is only unescaped in
+    `[Setup]`), so every install counted as fresh. Installing 0.8.0 over 0.7.0 therefore turned
+    "Start with Windows" back on.
+  - `/WHATSNEW=1` was looked up as `//WHATSNEW=`, so it never opened What's new.
+  - The TEST build wrote and removed the real `rwall` Run value. It now uses `rwall-test` and
+    its own valid GUID.
+  - All three are checked with the TEST installer: fresh install, startup off, update with
+    `/WHATSNEW=1`, uninstall. The real Run value stayed unchanged.
+
 ## Safety (must keep)
 
 - Never run a test `rwall.exe` with no flag (it replaces the owner's running wallpaper), never

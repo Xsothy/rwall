@@ -23,23 +23,9 @@ fn is_black(n: u8) -> bool {
     matches!(n % 12, 1 | 3 | 6 | 8 | 10)
 }
 
-/// `C4`, `F#3`, `Bb5`, `e` (octave 4 when left out) -> MIDI note.
-pub fn parse_note(s: &str) -> Option<u8> {
-    let mut chars = s.chars();
-    let semi = match chars.next()?.to_ascii_uppercase() {
-        'C' => 0, 'D' => 2, 'E' => 4, 'F' => 5, 'G' => 7, 'A' => 9, 'B' => 11,
-        _ => return None,
-    };
-    let rest = chars.as_str();
-    let (acc, rest) = match rest.chars().next() {
-        Some('#') => (1, &rest[1..]),
-        Some('b') => (-1, &rest[1..]),
-        _ => (0, rest),
-    };
-    let oct: i32 = if rest.is_empty() { 4 } else { rest.parse().ok()? };
-    let n = 12 * (oct + 1) + semi + acc;
-    (21..=108).contains(&n).then_some(n as u8)
-}
+/// `C4`, `F#3`, `Bb5`, `e` (octave 4 when left out) -> MIDI note. Lives in the shared core,
+/// since the config reads piano notes too.
+pub use rwall_core::piano::parse_note;
 
 /// `2`, `0.5`, `1/2` beats.
 fn parse_beats(s: &str) -> Option<f32> {

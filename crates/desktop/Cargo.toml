@@ -5,9 +5,9 @@ edition.workspace = true
 
 [dependencies]
 wgpu = "24"
+rwall-core = { path = "../core", features = ["net"] }  # the shared engine: config, light, sky, weather, renderer
 winit = "0.30"
 pollster = "0.4"
-bytemuck = { version = "1", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp"] }
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
@@ -28,5 +28,4 @@ wasmi = { version = "2.0.0", default-features = false, features = ["std", "valid
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(rwall_settings)"] }
 
 [dev-dependencies]
-naga = { version = "24.0.0", features = ["wgsl-in"] }
 wat = "1"   # write test widgets as text

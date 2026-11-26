@@ -8,24 +8,20 @@
 // the engine's modules, compiled into this app (no wgpu / winit needed for these)
 #[path = "../../../../crates/desktop/src/ambience.rs"]
 mod ambience;
-#[path = "../../../../crates/desktop/src/config.rs"]
-mod config;
+use rwall_core::config;
 #[path = "../../../../crates/desktop/src/desktop.rs"]
 mod desktop;
 #[path = "../../../../crates/desktop/src/doc.rs"]
 mod doc;
-#[path = "../../../../crates/desktop/src/grade.rs"]
-mod grade;
+use rwall_core::grade;
 #[path = "../../../../crates/desktop/src/piano.rs"]
 mod piano;
-#[path = "../../../../crates/desktop/src/sky.rs"]
-mod sky;
+use rwall_core::sky;
 #[path = "../../../../crates/desktop/src/video.rs"]
 mod video;
 #[path = "../../../../crates/desktop/src/synth.rs"]
 mod synth;
-#[path = "../../../../crates/desktop/src/weather.rs"]
-mod weather;
+use rwall_core::weather;
 #[path = "../../../../crates/desktop/src/widget.rs"]
 mod widget;
 #[path = "../../../../crates/desktop/src/widgetpack.rs"]

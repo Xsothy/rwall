@@ -8,7 +8,7 @@
 //! `--time` and `--weather` take what the weather widget's preview buttons take (06:00 sunrise,
 //! 18:00 sunset, as with no live weather); without `--weather` no weather look is applied.
 //! Encoded with Windows' own H.264 encoder (Media Foundation).
-use crate::{ambience, config, gpu, grade, motion, sky, sway, weather};
+use crate::{config, gpu, grade, motion, sky, sway, weather};
 use std::path::{Path, PathBuf};
 use windows::core::HSTRING;
 use windows::Win32::Media::MediaFoundation::*;
@@ -108,7 +108,7 @@ pub fn run(cfg_path: &Path, args: &[String]) -> Result<PathBuf, String> {
         wx.as_ref().map_or("none", |w| w.cond), fx.wind, fx.particles
     );
 
-    let mut gpu = gpu::Gpu::new(Vec::new())?;
+    let mut gpu = pollster::block_on(gpu::Gpu::<()>::from_surfaces(crate::dx12_instance(), Vec::new()))?;
     let imgs: [Option<&image::RgbaImage>; 4] = std::array::from_fn(|i| pics[i].as_ref());
     gpu.set_images(imgs, &mask);
     gpu.set_sway(leaves.as_ref().map(|s| s.map()));
@@ -122,7 +122,7 @@ pub fn run(cfg_path: &Path, args: &[String]) -> Result<PathBuf, String> {
                 gpu.set_sway(Some(m));
             }
         }
-        let (flash, _) = ambience::lightning(i as f32 / fps as f32);
+        let (flash, _) = rwall_core::flash::lightning(i as f32 / fps as f32);
         let u = gpu::Uniforms::new(&fx, gpu.img_size, t, weights, &grade)
             .flash(flash)
             .fast_sampling(settings.performance.fast_sampling)

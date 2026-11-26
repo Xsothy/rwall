@@ -19,16 +19,17 @@ rwall/                      # the monorepo (website, stats service and shared co
     └── src/
         ├── main.rs     # app loop, timing, input, config/weather/time-of-day glue
         ├── desktop.rs  # Win32: attach behind desktop icons, fullscreen check, input polling
-        ├── gpu.rs      # wgpu renderer: pictures, uniforms, widget overlay
-        ├── shader.wgsl # all effects, picture blending, light grade, particles, widget quad
-        ├── grade.rs    # time-of-day timeline + weather → picture weights and colour grade
-        ├── weather.rs  # Open-Meteo poller (background thread) + simulated weather
         ├── widget.rs   # weather panel, drawn on the CPU only when it changes
         ├── piano.rs    # piano panel: keys, sheet parser, auto-play
+        ├── record.rs   # --record: the same frame, rendered into an MP4
         ├── synth.rs    # piano sound (own thread, waveOut), only while the piano is open
-        ├── settings.rs # settings window (rwall.exe --settings, egui), edits wallpaper.toml
-        └── config.rs   # wallpaper.toml parsing, presets, template
+        └── settings.rs # settings window (rwall.exe --settings, egui), edits wallpaper.toml
 ```
+
+The rest of the engine comes from `crates/core` (rwall-core), shared with Settings and the
+browser preview: `config` (wallpaper.toml, presets, template), `grade`, `sky`, `sway`, `motion`,
+`weather` (live weather, `net` feature), `flash` (lightning timing) and `gpu` with
+`shader.wgsl` (the renderer). `piano.rs` here keeps the keyboard; the note parser is in core.
 
 ## Performance
 

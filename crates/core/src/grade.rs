@@ -151,7 +151,7 @@ fn time_grade(t: f32, rise: f32, set: f32, cfg: &LightCfg) -> Grade {
 /// Bad weather pulls the sunlit areas down instead of darkening everything, and does
 /// much less at night, when the picture is already dark. These are for an even dim, used
 /// when there are no cloud-shadow patches (pictures with sky); see PATCHY.
-pub(crate) const TONES: &[(&str, f32, f32, f32, f32, f32)] = &[
+pub const TONES: &[(&str, f32, f32, f32, f32, f32)] = &[
     ("cloudy", -15.0, -90.0, 95.0, 60.0, 30.0),
     ("rain", -25.0, -100.0, 100.0, 60.0, 25.0),
     ("storm", -35.0, -100.0, 100.0, 60.0, 30.0),

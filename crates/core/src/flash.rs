@@ -18,3 +18,19 @@ pub fn lightning(t: f32) -> (f32, Option<i64>) {
     let second = if lt >= 0.18 { 0.6 * (-(lt - 0.18) * 12.0).exp() } else { 0.0 };
     ((-lt * 9.0).exp() + second, Some(c))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lightning_strikes_about_half_the_slots_with_a_double_flash() {
+        let strikes = (0..400).filter(|k| lightning(*k as f32 * 7.0 + 0.01).1.is_some()).count();
+        assert!((150..250).contains(&strikes), "{strikes} of 400");
+        let k = (0..400).find(|k| lightning(*k as f32 * 7.0).1.is_some()).unwrap() as f32 * 7.0;
+        let (first, _) = lightning(k + 0.01);
+        let (gap, _) = lightning(k + 0.17);
+        let (second, _) = lightning(k + 0.19);
+        assert!(first > 0.8 && second > gap, "{first} {gap} {second}");
+    }
+}

@@ -1,23 +1,23 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ambience;
-mod config;
+use rwall_core::config; // shared with Settings and the browser: one engine
 mod desktop;
-mod motion;
-mod sway;
+use rwall_core::motion;
+use rwall_core::sway;
 mod record;
 mod doc;
-mod gpu;
+use rwall_core::gpu;
 mod nettime;
-mod grade;
+use rwall_core::grade;
 mod piano;
 mod plugins;
 mod settings;
-mod sky;
+use rwall_core::sky;
 mod video;
 mod synth;
 mod update;
-mod weather;
+use rwall_core::weather;
 mod widget;
 mod widgetpack;
 
@@ -33,6 +33,15 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::platform::windows::WindowAttributesExtWindows;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::{Window, WindowId};
+
+/// The graphics instance: DX12 only, since loading Vulkan/GL drivers as well costs ~100 MB of
+/// RAM for nothing. Shared with `--record`.
+pub(crate) fn dx12_instance() -> wgpu::Instance {
+    wgpu::Instance::new(&wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::DX12,
+        ..Default::default()
+    })
+}
 
 /// A monitor's screen rectangle and DPI scale, in creation order (= GPU screen index).
 struct Monitor {
@@ -81,7 +90,7 @@ struct App {
     own_light: [f32; 4],
     /// where the sky ends in each picture, found when it loads (sky::horizon)
     sky_horizon: [f32; 4],
-    gpu: Option<gpu::Gpu>,
+    gpu: Option<gpu::Gpu<Arc<Window>>>,
     monitors: Vec<Monitor>,
     time: f32,
     last: Instant,
@@ -1077,7 +1086,16 @@ impl ApplicationHandler for App {
             self.monitors.push(Monitor { x, y, w: width, h: height, dpi: mon.scale_factor() as f32, hwnd });
             windows.push(window);
         }
-        match gpu::Gpu::new(windows) {
+        let instance = dx12_instance();
+        let targets: Result<Vec<_>, String> = windows
+            .into_iter()
+            .map(|w| {
+                let size = w.inner_size();
+                let surface = instance.create_surface(w.clone()).map_err(|e| e.to_string())?;
+                Ok((w, surface, (size.width, size.height)))
+            })
+            .collect();
+        match targets.and_then(|t| pollster::block_on(gpu::Gpu::from_surfaces(instance, t))) {
             Ok(g) => self.gpu = Some(g),
             Err(e) => { log(&format!("GPU init failed: {e}")); el.exit(); return; }
         }
@@ -1111,7 +1129,7 @@ impl ApplicationHandler for App {
             }
             WindowEvent::Resized(s) => {
                 if let Some(g) = self.gpu.as_mut() {
-                    g.resize(id, s.width, s.height);
+                    g.resize(|w| w.id() == id, s.width, s.height);
                 }
                 self.widget_dirty = true;
             }
@@ -1216,7 +1234,7 @@ impl ApplicationHandler for App {
                         gpu.update_picture(*slot, &f.img, f.glow.as_ref());
                     }
                 }
-                let (flash, strike) = ambience::lightning(self.time);
+                let (flash, strike) = rwall_core::flash::lightning(self.time);
                 if self.settings.effects.lightning > 0.0 && strike.is_some() && strike != self.last_strike {
                     self.last_strike = strike;
                     if let Some(a) = &self.ambience {

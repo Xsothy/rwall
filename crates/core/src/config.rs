@@ -427,6 +427,11 @@ preset = "fireflies"
 # wind = 0.2           # -2..2
 # color = "#ffe9a8"
 
+# RWall looks for a new version once a day (a plain download of a public, signed file from
+# rwall.lorsothy.app: nothing about you or your PC is sent) and tells you once per version.
+[updates]
+check = true                 # false = never look for updates
+
 # Live weather from Open-Meteo (free, no key). Checks every `check_minutes`
 # and swaps the preset to match: clear_day clear_night cloudy fog rain snow storm.
 # Wind speed also drives the particles' wind. Your [effects] are applied
@@ -571,7 +576,7 @@ fn merge(dst: &mut toml::Table, src: &toml::Table) {
 }
 
 /// The pictures table of the scene chosen by `[images] scene`, if there is one.
-pub(crate) fn scene_pictures(root: &toml::Table) -> Option<&toml::Table> {
+pub fn scene_pictures(root: &toml::Table) -> Option<&toml::Table> {
     let name = root.get("images")?.get("scene")?.as_str()?;
     root.get("scenes")?.get(name)?.as_table()
 }
@@ -583,7 +588,7 @@ pub fn builtin_preset_names() -> Vec<String> {
 
 /// A preset by name. `[presets.<name>]` in the file adds to (or changes) a built-in preset
 /// of the same name, so tweaking one value of "rain" keeps the rest of the built-in look.
-pub(crate) fn find_preset(root: &toml::Table, name: &str) -> Option<toml::Table> {
+pub fn find_preset(root: &toml::Table, name: &str) -> Option<toml::Table> {
     let builtin = BUILTIN_PRESETS.parse::<toml::Table>().ok().and_then(|all| all.get(name).and_then(|v| v.as_table()).cloned());
     let user = root.get("presets").and_then(|p| p.get(name)).and_then(|v| v.as_table()).cloned();
     match (builtin, user) {
@@ -790,12 +795,23 @@ pub fn load_str(text: &str, dir: &Path, weather: Option<&WeatherNow>) -> Result<
     })
 }
 
-/// `piano-samples` next to the config, or in a folder above the exe (the repo layout).
+/// `[updates] check` (default on). Read straight from the file, so it works even while the rest
+/// of the config has an error. A missing or unreadable file counts as on.
+pub fn updates_enabled(path: &Path) -> bool {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| t.parse::<toml::Table>().ok())
+        .and_then(|root| root.get("updates")?.get("check")?.as_bool())
+        .unwrap_or(true)
+}
+
+/// `piano-samples` next to the config, or in a folder above the exe (the repo layout keeps it
+/// in crates/desktop, the exe in target/).
 fn find_samples(cfg_dir: &Path) -> Option<PathBuf> {
     let exe = std::env::current_exe().ok();
     std::iter::once(cfg_dir)
         .chain(exe.iter().flat_map(|e| e.ancestors().skip(1).take(5)))
-        .map(|d| d.join("piano-samples"))
+        .flat_map(|d| [d.join("piano-samples"), d.join("crates").join("desktop").join("piano-samples")])
         .find(|d| d.is_dir())
 }
 
