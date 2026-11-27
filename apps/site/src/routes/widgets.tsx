@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { CodeBlock } from '../components/CodeBlock'
+import { AddToRwall, AddToRwallNote } from '../components/AddToRwall'
 import { DownloadButton } from '../components/DownloadButton'
 import { Heading } from '../components/Heading'
 import { Inline } from '../components/Inline'
@@ -55,7 +56,13 @@ function WidgetCard({ w, first }: { w: Widget; first: boolean }) {
             {w.draggable ? <span className="chip">draggable</span> : null}
           </p>
         </div>
-        <DownloadButton file={w.file} sizeBytes={w.sizeBytes} label="Download widget pack" />
+        <div className="widget-get">
+          <div className="try-add">
+            <AddToRwall kind="widget" id={w.id} file={w.file} />
+            <DownloadButton file={w.file} sizeBytes={w.sizeBytes} label="Download widget pack" />
+          </div>
+          <AddToRwallNote />
+        </div>
       </header>
       <p>{w.description}</p>
       {w.bundled ? (

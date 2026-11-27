@@ -1,4 +1,5 @@
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
+import { AddToRwall, AddToRwallNote } from '../components/AddToRwall'
 import { DownloadButton } from '../components/DownloadButton'
 import { LivePreview } from '../components/LivePreview'
 import { themes } from '../content/themes'
@@ -52,7 +53,13 @@ function TryTheme() {
         <LivePreview key={t.id} theme={t} />
       </div>
       <div className="wrap try-foot">
-        <DownloadButton file={t.file} sizeBytes={t.sizeBytes} label="Download pack" />
+        <div>
+        <div className="try-add">
+          <AddToRwall kind="theme" id={t.id} file={t.file} />
+          <DownloadButton file={t.file} sizeBytes={t.sizeBytes} label="Download pack" />
+        </div>
+        <AddToRwallNote />
+        </div>
         <p className="note">
           Then <Link to="/themes" hash="attach">attach it</Link> in rwall Settings. New to RWall?{' '}
           <Link to="/" hash="install">

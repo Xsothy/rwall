@@ -172,16 +172,36 @@ an idea in the site's `sources.ts`, id `one-picture-four-times`).
 - In `crates/core`, so the site's live preview and theme maker can use it too.
 - Read the article in full before planning the details.
 
-## Phase 2: theme list and "Add to RWall" (agreed, not started)
+## Phase 2: theme list and "Add to RWall" (built for 0.9.0)
 
-- `catalog.json` on the site: themes, widgets, latest version, sizes, sha256, thumbnails,
-  `min_version` per item.
-- A "Get more" gallery in Settings (Pictures, Widgets) with one-click install.
-- A theme pack importer following `apps/site/docs/theme-pack-format.md` (format 1; RWall can't
-  import packs yet).
-- An `rwall://` link handler registered by the installer, with "Add to RWall" / "Open in RWall"
-  buttons on the site.
-- Safety: always confirm in the app, download only from `https://s3.lorsothy.app`, validate packs.
+What was built:
+
+- **`catalog.json`** at `https://rwall.lorsothy.app/catalog.json`, schema 1. The site build
+  writes it (`apps/site/scripts/write-catalog.mjs`, run after `vite build`) from `themes.ts`,
+  `widgets.ts` and `downloads.ts`. Items: `id, name, author, version, blurb, file, url, size,
+  sha256, thumb, min_version` (every item has `min_version` 0.9.0). The build FAILS when a pack
+  has no url, size or sha256, or when a url or thumbnail breaks the host rules (urls under
+  `https://s3.lorsothy.app/rwall/themes/` or `/widgets/`, ending `.zip`, no `? # %`; thumb on
+  `https://rwall.lorsothy.app/`; size at most 64 MB; id `[a-z0-9-]{1,64}`; no duplicate ids;
+  file at most 256 KiB). The same check also runs in `prebuild`, so a bad catalog stops early.
+  The rules match `crates/packs/src/catalog.rs`, which refuses the whole file on any bad item.
+- **sha256** of every pack, in `themes.ts` / `widgets.ts` (optional `sha256` field).
+  `npm run hash-packs` (in `apps/site`) downloads each pack from its public URL with a plain
+  GET, checks the size equals `sizeBytes`, and writes the hash. An entry that already has a hash
+  is re-checked: a changed online file fails the script (packs are never overwritten).
+- **"Add to RWall"** buttons (`rwall://add/theme/<id>`, `rwall://add/widget/<id>`) on every
+  theme card, theme live-preview page and widget card, beside Download, with the line "Needs
+  RWall 0.9.0 or newer. Or download the zip." The link holds only the kind and the id.
+- **The app** (crate `crates/packs`, Settings "Get more", the `rwall://` handler): fetches the
+  catalog only when the Get more page opens, always shows a confirm card, downloads only from
+  the allow-listed host, checks size and sha256, validates the pack, then installs.
+- **Roadmap**: "A theme list inside RWall" shows "Done in 0.9.0" (anchor `#later-0` kept).
+- nginx needs no rule for `catalog.json` (`access_log` may stay).
+
+Decisions kept: the catalog is not signed (packs are data and sandboxed wasm, not programs);
+integrity is HTTPS, the host allow-list, the sha256, strict validation and the user's
+confirmation. Widget thumbnail: the clock uses the Settings widgets screenshot until it has its
+own picture (`thumb` in `widgets.ts`).
 
 ## Phase 3: usage numbers and the rest (agreed, not started)
 

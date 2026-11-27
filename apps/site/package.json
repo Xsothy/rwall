@@ -7,12 +7,13 @@
     "wasm": "node scripts/build-wasm.mjs",
     "predev": "npm run wasm",
     "dev": "vite dev",
-    "prebuild": "npm run wasm && node scripts/check-update-manifest.mjs",
-    "build": "vite build && node scripts/write-404.mjs",
+    "prebuild": "npm run wasm && node scripts/check-update-manifest.mjs && node scripts/write-catalog.mjs --check",
+    "build": "vite build && node scripts/write-404.mjs && node scripts/write-catalog.mjs",
     "preview": "node scripts/serve.mjs",
     "typecheck": "tsc --noEmit",
     "themes": "node scripts/build-themes.mjs",
-    "widgets": "node scripts/build-widgets.mjs"
+    "widgets": "node scripts/build-widgets.mjs",
+    "hash-packs": "node scripts/hash-packs.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",

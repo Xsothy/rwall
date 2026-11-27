@@ -38,6 +38,7 @@ const M = {
     widget: { enabled: true },
   },
 };
+const G = { cancel: false };
 const U = {
   current: '0.8.0', skipped: null, later: false, cancel: false, last_check: Date.now() / 1000 - 3 * 3600, last_attempt: Date.now() / 1000 - 3 * 3600,
   latest: { version: '0.9.0', date: '2026-12-20', title: 'Themes and a calmer widget', release_url: 'https://rwall.lorsothy.app/releases/0.9.0', message: null,
@@ -144,6 +145,32 @@ async function mock(cmd, a) {
       }
       throw 'The browser preview can’t install updates.';
     }
+    // get more: an example list
+    case 'add_requested': return null;
+    case 'catalog_load': {
+      await new Promise((r) => setTimeout(r, 600));
+      const card = (kind, id, name, author, size, blurb, state, n) => ({ kind, id, name, author, version: '1.0.0', blurb, size, thumb: sampleImage(`sample:${n}:day`, 320), state, installed: state === 'add' ? null : '1.0.0', min_version: null });
+      return {
+        current: '0.9.0',
+        themes: [card('theme', 'retro', 'Retro', 'Sothy', 31_400_000, 'Pixel-art cottage with a pond and trees that sway.', 'add', 3), card('theme', 'snowy-village', 'Snowy village', 'Sothy', 24_800_000, 'A quiet mountain village.', 'added', 4), card('theme', 'harbour', 'Harbour', 'Mia', 40_200_000, 'Boats and lanterns at the water.', 'update', 5), { ...card('theme', 'future', 'Future city', 'Mia', 12_000_000, 'Needs the next RWall.', 'newer', 6), min_version: '9.0.0' }],
+        widgets: [card('widget', 'clock', 'Clock', 'rwall', 180_000, 'Time and date with other time zones.', 'added', 7), card('widget', 'moon', 'Moon phase', 'Mia', 95_000, 'Shows tonight’s moon.', 'add', 8)],
+      };
+    }
+    case 'pack_install': {
+      G.cancel = false;
+      const total = a.kind === 'theme' ? 31_400_000 : 95_000;
+      for (let done = 0; done <= total; done += total / 10) {
+        if (G.cancel) throw 'Cancelled. Nothing was added.';
+        mockEmit('pack-progress', { done: Math.round(done), total });
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      const name = a.id === 'retro' ? 'Retro' : a.id;
+      if (a.kind === 'theme' && M.doc.scenes?.[name]) return { ...snap(), pack: { state: 'clash', kind: 'theme', id: a.id, name } };
+      if (a.kind === 'theme') (M.doc.scenes ??= {})[name] = { day: 'sample:9:day' };
+      return { ...snap(), pack: { state: 'done', kind: a.kind, id: a.id, name, replaced: false, warnings: [] } };
+    }
+    case 'pack_theme_choice': return { ...snap(), pack: { state: a.choice === 'cancel' ? 'cancelled' : 'done', kind: 'theme', id: 'retro', name: a.choice === 'keep' ? 'Retro (2)' : 'Retro', replaced: a.choice === 'replace', warnings: [] } };
+    case 'pack_cancel': G.cancel = true; return null;
     case 'open_link': window.open(a.url, '_blank', 'noopener'); return null;
   }
   throw `Not in the preview: ${cmd}`;

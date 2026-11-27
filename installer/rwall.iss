@@ -79,6 +79,11 @@ Name: "{userdesktop}\rwall Settings"; Filename: "{app}\rwall.exe"; Parameters: "
 ; An unconditional ValueType:none entry ensures uninstall always removes it.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#RunName}"; ValueData: """{app}\rwall.exe"""; Tasks: startup
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#RunName}"; Flags: uninsdeletevalue
+; rwall:// links (rwall://add/theme/<id>), per user. The app checks every link and always asks first.
+Root: HKCU; Subkey: "Software\Classes\rwall"; ValueType: string; ValueData: "URL:RWall"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\rwall"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\rwall\DefaultIcon"; ValueType: string; ValueData: "{app}\rwall.exe,0"
+Root: HKCU; Subkey: "Software\Classes\rwall\shell\open\command"; ValueType: string; ValueData: """{app}\rwall.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\rwall.exe"; Description: "Start the wallpaper now"; Flags: nowait postinstall skipifsilent

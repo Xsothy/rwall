@@ -4153,6 +4153,7 @@ dependencies = [
  "pollster",
  "rfd",
  "rwall-core",
+ "rwall-packs",
  "rwall-update",
  "serde",
  "serde_json",
@@ -4182,6 +4183,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rwall-packs"
+version = "0.8.1"
+dependencies = [
+ "image",
+ "rwall-update",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml 0.8.23",
+ "ureq",
+ "zip",
+]
+
+[[package]]
 name = "rwall-settings"
 version = "0.8.1"
 dependencies = [
@@ -4191,6 +4206,7 @@ dependencies = [
  "lewton",
  "rfd",
  "rwall-core",
+ "rwall-packs",
  "rwall-update",
  "serde",
  "serde_json",

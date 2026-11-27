@@ -27,6 +27,7 @@ mod widget;
 #[path = "../../../../crates/desktop/src/widgetpack.rs"]
 mod widgetpack;
 
+mod getmore;
 mod updates;
 
 use base64::Engine as _;
@@ -70,6 +71,7 @@ struct App {
     /// the page from the command line (`--page <name>`, or a bare `whatsnew` / `updates`)
     start_page: Option<String>,
     upd: updates::Upd,
+    gm: getmore::Gm,
 }
 
 #[derive(Clone, Serialize)]
@@ -300,7 +302,10 @@ fn status(app: State<App>) -> Value {
         r
     };
     let w = app.weather.lock().unwrap().clone();
-    json!({ "running": desktop::is_running(), "startup": desktop::startup_enabled(), "reloaded": reloaded, "weather": w })
+    // a second Settings started with --add leaves its request in a file (checked again there)
+    let dir = app.inner.lock().unwrap().path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let add = getmore::take_request(&dir).map(|(k, id)| json!({ "kind": k.word(), "id": id }));
+    json!({ "running": desktop::is_running(), "startup": desktop::startup_enabled(), "reloaded": reloaded, "weather": w, "add": add })
 }
 
 #[tauri::command]
@@ -377,16 +382,27 @@ async fn import_widget(app: State<'_, App>, kind: String) -> Result<Value, Strin
     let mut g = app.inner.lock().unwrap();
     let widgets = widgets_dir(&g)?;
     let tmp = std::env::temp_dir().join(format!("rwall-widget-import-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
+    let result = install_widget_source(&src, &widgets, &tmp);
+    let (pkg, replaced) = result?;
+    g.reload_if_edited();
+    let mut snap = g.snapshot();
+    snap["imported"] = json!({ "id": pkg.id, "name": pkg.manifest.name, "replaced": replaced });
+    Ok(snap)
+}
+
+/// Install a widget from a folder or a .zip into `widgets`, staging in `tmp` (made fresh and
+/// removed again). A zip named `<id>.zip` with widget.toml at its root installs as `<id>`.
+fn install_widget_source(src: &Path, widgets: &Path, tmp: &Path) -> Result<(widgetpack::Package, bool), String> {
+    let _ = std::fs::remove_dir_all(tmp);
     let result = (|| {
         let (folder, name) = if src.is_dir() {
-            (src.clone(), src.file_name().and_then(|s| s.to_str()).unwrap_or("widget").to_string())
+            (src.to_path_buf(), src.file_name().and_then(|s| s.to_str()).unwrap_or("widget").to_string())
         } else {
             // unpack beside (not above) the staging folder below: copying a folder into
             // itself never ends (it overflowed the stack for zips with files at the root)
             let unpacked = tmp.join("unpacked");
             std::fs::create_dir_all(&unpacked).map_err(|e| e.to_string())?;
-            unzip_widget(&src, &unpacked)?
+            unzip_widget(src, &unpacked)?
         };
         // install under the cleaned name: copy into a folder of that name first
         let id = widgetpack::clean_id(&name);
@@ -398,14 +414,10 @@ async fn import_widget(app: State<'_, App>, kind: String) -> Result<Value, Strin
             copy_tree(&folder, &s).map_err(|e| e.to_string())?;
             s
         };
-        widgetpack::install_folder(&staged, &widgets)
+        widgetpack::install_folder(&staged, widgets)
     })();
-    let _ = std::fs::remove_dir_all(&tmp);
-    let (pkg, replaced) = result?;
-    g.reload_if_edited();
-    let mut snap = g.snapshot();
-    snap["imported"] = json!({ "id": pkg.id, "name": pkg.manifest.name, "replaced": replaced });
-    Ok(snap)
+    let _ = std::fs::remove_dir_all(tmp);
+    result
 }
 
 fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -612,6 +624,8 @@ struct Args {
     config: Option<PathBuf>,
     page: Option<String>,
     update_now: bool,
+    /// `--add theme:<id>` / `--add widget:<id>`: opens Get more and asks before adding it
+    add: Option<(rwall_packs::Kind, String)>,
 }
 
 /// rwall-settings.exe [wallpaper.toml] [--page <name>] [--update-now] [whatsnew|updates].
@@ -621,8 +635,16 @@ fn parse_args(args: &[String], exists: impl Fn(&Path) -> bool) -> Args {
     let page_at = args.iter().position(|a| a == "--page").map(|i| i + 1);
     out.page = page_at.and_then(|i| args.get(i)).filter(|p| !p.starts_with("--")).cloned();
     out.update_now = args.iter().any(|a| a == "--update-now");
+    // --add <kind>:<id> or --add=<kind>:<id>; anything that isn't a plain theme/widget id is dropped
+    let add_at = args.iter().position(|a| a == "--add").map(|i| i + 1);
+    out.add = add_at
+        .and_then(|i| args.get(i))
+        .and_then(|v| getmore::parse_add(v))
+        .or_else(|| args.iter().find_map(|a| a.strip_prefix("--add=")).and_then(getmore::parse_add));
     for (i, a) in args.iter().enumerate() {
-        if a.starts_with("--") || (Some(i) == page_at && out.page.is_some()) {
+        // an rwall:// link is never the settings file (rwall.exe turns links into --add)
+        let link = a.get(..8).is_some_and(|p| p.eq_ignore_ascii_case("rwall://"));
+        if link || a.starts_with("--") || (Some(i) == page_at && out.page.is_some()) || Some(i) == add_at {
             continue;
         }
         let bare = BARE_PAGES.iter().any(|p| a.eq_ignore_ascii_case(p)) && !exists(Path::new(a));
@@ -631,6 +653,9 @@ fn parse_args(args: &[String], exists: impl Fn(&Path) -> bool) -> Args {
         } else if out.config.is_none() {
             out.config = Some(PathBuf::from(a));
         }
+    }
+    if out.add.is_some() && out.page.is_none() {
+        out.page = Some("getmore".into());
     }
     if out.update_now && out.page.is_none() {
         out.page = Some("updates".into());
@@ -642,7 +667,7 @@ fn parse_args(args: &[String], exists: impl Fn(&Path) -> bool) -> Args {
 /// When one is already open it is brought to the front and this copy quits, so two windows
 /// can't edit the settings or start an update at the same time.
 #[cfg(windows)]
-fn already_open() -> bool {
+fn already_open(before_front: impl FnOnce()) -> bool {
     use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
     use windows_sys::Win32::System::Threading::CreateMutexW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
@@ -653,6 +678,8 @@ fn already_open() -> bool {
     if handle.is_null() || unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
         return false;
     }
+    // hand over the request first, so the window finds it when it comes to the front
+    before_front();
     let title = wide("rwall Settings");
     let hwnd = unsafe { FindWindowW(std::ptr::null(), title.as_ptr()) };
     if !hwnd.is_null() {
@@ -667,16 +694,21 @@ fn already_open() -> bool {
 }
 
 #[cfg(not(windows))]
-fn already_open() -> bool {
+fn already_open(_before_front: impl FnOnce()) -> bool {
     false
 }
 
 fn main() {
-    if already_open() {
-        return;
-    }
     let args = parse_args(&std::env::args().skip(1).collect::<Vec<_>>(), |p| p.exists());
     let path = args.config.clone().unwrap_or_else(|| rwall_exe().with_file_name("wallpaper.toml"));
+    let handover = || {
+        if let (Some((kind, id)), Some(dir)) = (&args.add, path.parent()) {
+            getmore::write_request(dir, *kind, id);
+        }
+    };
+    if already_open(handover) {
+        return;
+    }
     if !path.exists() {
         let _ = std::fs::write(&path, config::TEMPLATE);
     }
@@ -687,6 +719,7 @@ fn main() {
         weather_gen: Arc::new(AtomicU64::new(0)),
         start_page: args.page.clone(),
         upd: updates::Upd::new(args.update_now),
+        gm: getmore::Gm::new(args.add.clone()),
     };
     tauri::Builder::default()
         .manage(app)
@@ -694,7 +727,8 @@ fn main() {
             snapshot, status, set_value, unset_value, scene, pick, thumb, horizon, prompts, wallpaper, set_startup, reset_all, undo_reset, start_page,
             import_widget, remove_widget, open_widgets_folder,
             updates::update_status, updates::update_check, updates::update_later, updates::update_skip, updates::update_set_check,
-            updates::update_install, updates::update_cancel, updates::update_now_requested, updates::open_link
+            updates::update_install, updates::update_cancel, updates::update_now_requested, updates::open_link,
+            getmore::add_requested, getmore::catalog_load, getmore::pack_install, getmore::pack_theme_choice, getmore::pack_cancel
         ])
         .run(tauri::generate_context!())
         .expect("rwall settings");
@@ -726,6 +760,32 @@ mod arg_tests {
         let b = parse(&["--update-now", "C:\\x\\wallpaper.toml"]);
         assert_eq!(b.page.as_deref(), Some("updates"));
         assert_eq!(b.config, Some(PathBuf::from("C:\\x\\wallpaper.toml")));
+    }
+
+    #[test]
+    fn add_request() {
+        use rwall_packs::Kind;
+        let a = parse(&["C:\\x\\wallpaper.toml", "--add", "theme:retro-1"]);
+        assert_eq!(a.add, Some((Kind::Theme, "retro-1".into())));
+        assert_eq!(a.page.as_deref(), Some("getmore"));
+        assert_eq!(a.config, Some(PathBuf::from("C:\\x\\wallpaper.toml")));
+        // before the file name, and the = form
+        let b = parse(&["--add", "widget:clock", "C:\\x\\wallpaper.toml"]);
+        assert_eq!(b.add, Some((Kind::Widget, "clock".into())));
+        assert_eq!(b.config, Some(PathBuf::from("C:\\x\\wallpaper.toml")));
+        assert_eq!(parse(&["--add=theme:a"]).add, Some((Kind::Theme, "a".into())));
+        // an explicit page still wins; the request stays
+        assert_eq!(parse(&["--add", "theme:a", "--page", "weather"]).page.as_deref(), Some("weather"));
+        // anything that is not a plain theme/widget id is dropped, and is not taken for the file
+        for bad in ["theme:A", "theme:a/b", "theme:", "scene:a", "https://s3.lorsothy.app/rwall/themes/a.zip", "rwall://add/theme/a", "theme:a?x=1"] {
+            let c = parse(&["--add", bad]);
+            assert_eq!((c.add, c.page, c.config), (None, None, None), "{bad}");
+        }
+        assert_eq!(parse(&["--add"]), Args::default());
+        // a raw link is not taken for the settings file
+        assert_eq!(parse(&["rwall://add/theme/a"]).config, None);
+        // no add: nothing changes
+        assert_eq!(parse(&["--page", "weather"]).add, None);
     }
 
     #[test]

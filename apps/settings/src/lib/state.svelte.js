@@ -81,5 +81,6 @@ export async function poll() {
       await refresh();
       toast('Reloaded: the settings file was changed outside this window');
     }
-  } catch {}
+    return st;
+  } catch { return null; }
 }

@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import type { Slot, Theme } from '../content/types'
 import { track } from '../lib/track'
+import { AddToRwall, AddToRwallNote } from './AddToRwall'
 import { DownloadButton } from './DownloadButton'
 
 type View = Slot | 'mask'
@@ -100,6 +101,7 @@ export function ThemeCard({ theme: t }: { theme: Theme }) {
         </p>
         {t.blurb ? <p>{t.blurb}</p> : null}
         <div className="theme-actions">
+          <AddToRwall kind="theme" id={t.id} file={t.file} />
           <DownloadButton file={t.file} sizeBytes={t.sizeBytes} label="Download pack" />
           <Link to="/themes/$id/try" params={{ id: t.id }} className="btn try-live">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -108,6 +110,7 @@ export function ThemeCard({ theme: t }: { theme: Theme }) {
             Try it
           </Link>
         </div>
+        <AddToRwallNote />
       </div>
     </article>
   )

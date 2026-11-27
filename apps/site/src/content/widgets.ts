@@ -34,6 +34,8 @@ export const widgets: Widget[] = [
     ],
     file: 'rwall-widget-clock-2.0.0.zip',
     sizeBytes: 8120,
+    sha256: '26c1a908e316cb282ea7c4b3a4a2d456fd7f0a88c8ac48575f4420518bdf9012',
+    thumb: '/media/features/settings-widgets.webp',
     bundled: true,
   },
 ]

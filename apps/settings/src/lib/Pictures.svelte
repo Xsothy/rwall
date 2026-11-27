@@ -3,6 +3,7 @@
   import { call } from './api.js';
   import { SLOTS, sceneBase, scenePictures } from './sun.js';
   import Thumb from './Thumb.svelte';
+  import { openGetMore } from './getmore.svelte.js';
 
   const base = $derived(sceneBase(app.snap));
   const pics = $derived(scenePictures(app.snap));
@@ -87,6 +88,7 @@ Flat solid shapes with clean edges. No shading, no gradients, no outlines, no te
 <section class="group">
   <div class="group-head">
     <h2>Scenes</h2>
+    <button class="btn small" style="margin-left:auto" onclick={() => openGetMore('themes')}>Get more themes</button>
     <p>Each scene has its own day, dawn, dusk and night pictures. Click one to show it on the desktop. A video clip (mp4, mov, wmv…) works too: it loops, for your own swaying animation.</p>
   </div>
   <div class="scenes">

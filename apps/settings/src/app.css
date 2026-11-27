@@ -287,3 +287,23 @@ mark { background: var(--sun-soft); color: inherit; border-radius: 2px; }
 .btn:disabled { opacity: .6; cursor: default; }
 .spinner { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--sun); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* get more: the theme and widget list */
+.gm-tabs { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+.gm-tab { height: 32px; padding: 0 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-weight: 500; }
+.gm-tab.on { background: var(--sun); border-color: var(--sun); color: var(--sun-ink); }
+.gm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
+.gm-card { display: flex; flex-direction: column; overflow: hidden; }
+.gm-thumb { aspect-ratio: 16 / 9; background: var(--sunk); display: grid; place-items: center; color: var(--muted); font-size: 32px; border-bottom: 1px solid var(--line); }
+.gm-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gm-body { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px 4px; flex: 1; }
+.gm-body b { font-weight: 600; font-size: 15px; }
+.gm-body p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.gm-by { color: var(--muted); font-size: 12.5px; }
+.gm-act { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 14px 14px; }
+.gm-tabs + .upd-banner, .upd-banner + .upd-banner, .upd-banner + .upd-card { margin-top: 14px; }
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: grid; place-items: center; padding: 16px; z-index: 50; }
+.dialog { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; max-width: 460px; width: 100%; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.dialog h2 { margin: 0; font: 600 17px/1.35 var(--f-body); }
+.dialog p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.dialog .actions { display: flex; gap: 8px; margin-top: 6px; }

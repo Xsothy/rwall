@@ -27,6 +27,7 @@ export const themes: Theme[] = [
     height: 1440,
     file: 'rwall-theme-retro-1.0.0.zip',
     sizeBytes: 7799300,
+    sha256: 'd47702fbf59697acb6e46b312ec10271ed4eaa0865cfe76f7d78cc52680d0350',
     blurb: 'The scene RWall comes with: its four default pictures (JPEG) and its mask, so the water and trees move.',
   },
   {
@@ -42,6 +43,7 @@ export const themes: Theme[] = [
     height: 941,
     file: 'rwall-theme-turquoise-lake-sanctuary-1.0.0.zip',
     sizeBytes: 16423672,
+    sha256: 'bb12df46be8ce994c261b997ce279ddee7de2cf85438bae427dfae59fb092b51',
     blurb: 'Four PNG pictures, one per time of day, with a mask so the water and trees move.',
   },
   {
@@ -57,6 +59,7 @@ export const themes: Theme[] = [
     height: 941,
     file: 'rwall-theme-enchanted-forest-1.1.0.zip',
     sizeBytes: 15823235,
+    sha256: 'cf6ff9a2c093a299bfa45021f5e61fe7e5c9c2384f97112218d6f6dc87dcd8e6',
     blurb: 'Four PNG pictures, one per time of day, with a mask so the trees, bushes, stream and waterfall move.',
     pending: 'Owner still has to choose the plain pictures or the AI-enhanced (Picsart) versions.',
   },
@@ -73,6 +76,7 @@ export const themes: Theme[] = [
     height: 720,
     file: 'rwall-theme-cozy-medieval-countryside-village-1.0.0.zip',
     sizeBytes: 2301405,
+    sha256: '8ca5cfa2f857dceab88a3a85ff0d3e13f849c1b4d7e0a7dcebed8deb6f51aa27',
     blurb: 'Four JPEG pictures, one per time of day, with a mask so the trees, bushes, mill pond and water wheel move.',
   },
   {
@@ -88,6 +92,7 @@ export const themes: Theme[] = [
     height: 941,
     file: 'rwall-theme-japanese-countryside-homestead-1.0.1.zip',
     sizeBytes: 17598006,
+    sha256: '78dac6412708cb18b192c02ca376e1e50e11e60d02c16a95799120d24e5e8a35',
     blurb: 'Four PNG pictures, one per time of day, with a mask so the trees, bushes, koi pond, rice paddies and little waterfall move.',
   },
 ]

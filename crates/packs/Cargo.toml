@@ -1,0 +1,15 @@
+[package]
+name = "rwall-packs"
+version.workspace = true
+edition.workspace = true
+description = "RWall's theme and widget list: catalog.json, rwall://add links, verified download, theme pack import"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = "1"
+sha2 = "0.10"
+ureq = "2"
+toml = { workspace = true }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+image = { workspace = true }
+rwall-update = { path = "../update" }

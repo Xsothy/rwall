@@ -111,6 +111,19 @@ After the deploy, check that `https://rwall.lorsothy.app/update/latest.json` sho
 Post on Telegram. People on 0.7.0 or older don't get the update in the app: the post and the
 website are how they hear about it.
 
+### Adding a theme or widget pack
+
+Packs are not part of an app release, but the in-app "Get more" list reads them. After you add
+one:
+
+1. Upload the zip to R2 as a **new** file (`rwall/themes/` or `rwall/widgets/`). Never overwrite
+   an old pack: RWall checks its sha256.
+2. Add it to `downloads.ts`, `themes.ts` or `widgets.ts` (with `sizeBytes`).
+3. Run `npm --prefix apps\site run hash-packs`. It downloads the pack, checks the size and writes
+   its sha256.
+4. Build and deploy the site. The build writes `catalog.json` and fails if anything is missing.
+   Check `https://rwall.lorsothy.app/catalog.json` after the deploy.
+
 ## If a release is bad
 
 Fix it forward: make a new version (`x.y.z+1`) and go through the whole list again.

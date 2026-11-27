@@ -14,6 +14,8 @@
   import UpdateBanner from './lib/UpdateBanner.svelte';
   import Updates from './lib/Updates.svelte';
   import WhatsNew from './lib/WhatsNew.svelte';
+  import GetMore from './lib/GetMore.svelte';
+  import { handleRequest } from './lib/getmore.svelte.js';
   import { upd, initUpdates } from './lib/update.svelte.js';
 
   let error = $state('');
@@ -32,11 +34,14 @@
           if (hit) app.page = hit.id;
         }
         poll();
+        // --add theme:<id>: show its confirm card (it never installs without the click)
+        try { handleRequest(await call('add_requested')); } catch {}
         // the update status, a background check when due, and --update-now (all on the Rust side)
         initUpdates();
       } catch (e) { error = String(e); }
     })();
-    const t = setInterval(poll, 1500);
+    // a second Settings started with --add leaves its request for this window
+    const t = setInterval(async () => { const st = await poll(); if (st?.add) handleRequest(st.add); }, 1500);
     return () => clearInterval(t);
   });
 
@@ -172,6 +177,7 @@
               {:else if g.custom === 'pictures'}<Pictures />
               {:else if g.custom === 'updates'}<Updates />
               {:else if g.custom === 'whatsnew'}<WhatsNew />
+              {:else if g.custom === 'getmore'}<GetMore />
               {:else if !g.adv || app.adv}<Group group={g} />
               {/if}
             {/each}

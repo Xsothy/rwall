@@ -182,6 +182,8 @@ export type Theme = {
   /** pack file name, the key into downloads.ts */
   file: string
   sizeBytes: number
+  /** sha256 of the pack, written by npm run hash-packs; RWall checks it before installing */
+  sha256?: string
   /** optional short description, only facts */
   blurb?: string
   /** marks a theme whose source pictures still wait on an owner decision */
@@ -211,6 +213,11 @@ export type Widget = {
   /** pack file name, the key into downloads.ts */
   file: string
   sizeBytes: number
+  /** sha256 of the pack, written by npm run hash-packs */
+  sha256?: string
+  /** picture for the catalog (a path under /public); the Settings widgets page until the widget has its own */
+  thumb?: string
+
   /** true when the RWall installer already puts it in the widgets folder */
   bundled: boolean
 }

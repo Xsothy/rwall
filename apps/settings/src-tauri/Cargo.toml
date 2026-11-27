@@ -20,6 +20,7 @@ rfd = "0.15"
 base64 = "0.22"
 zip = { version = "2", default-features = false, features = ["deflate"] }  # importing widget packages
 lewton = "0.10"
+rwall-packs = { path = "../../../crates/packs" }  # the theme and widget list (Get more)
 rwall-update = { path = "../../../crates/update" }  # update check, download, installer
 rwall-core = { path = "../../../crates/core", default-features = false, features = ["net"] }  # config, light, sky, live weather (no renderer)
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation", "Win32_System_Com", "Win32_System_Threading", "Win32_Security", "Win32_Media", "Win32_Media_Audio", "Win32_UI_Controls_Dialogs", "Win32_System_Registry", "Win32_UI_Shell", "Win32_Graphics_Dwm"] }

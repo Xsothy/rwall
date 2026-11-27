@@ -103,6 +103,10 @@ export function pages(snap, ui) {
         ]},
       ]},
 
+    { id: 'getmore', name: 'Get more', icon: 'getmore', sect: 'General',
+      intro: 'Themes and widgets made for RWall. RWall always asks before it adds anything.',
+      groups: [{ custom: 'getmore' }] },
+
     { id: 'effects', name: 'Effects', icon: 'effects', sect: 'Look',
       intro: 'The base look: start from a preset, then adjust. With live weather on, each weather’s own look goes on top of this.',
       groups: [

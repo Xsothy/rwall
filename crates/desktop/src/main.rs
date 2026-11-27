@@ -1279,9 +1279,25 @@ fn settings_page(args: &[String]) -> Option<&String> {
     args.iter().skip_while(|a| *a != "--settings").nth(1).filter(|a| is_page(a))
 }
 
+/// An `rwall://` link (how Windows passes a URL protocol click). Never a page or a settings file.
+fn is_link(a: &str) -> bool {
+    a.get(..8).is_some_and(|p| p.eq_ignore_ascii_case("rwall://"))
+}
+
+/// What to do with a link on the command line: `Some(Ok("theme:<id>"))` hands it to Settings,
+/// `Some(Err(..))` is an invalid link (log it and exit), `None` means no link was given.
+/// The link never carries a URL: Settings looks the id up in the catalog and always asks first.
+fn link_request(args: &[String]) -> Option<Result<String, String>> {
+    let a = args.iter().find(|a| is_link(a))?;
+    Some(match rwall_packs::parse_link(a) {
+        Some(l) => Ok(format!("{}:{}", l.kind.word(), l.id)),
+        None => Err(format!("ignored a link that is not valid: {}", a.chars().take(60).collect::<String>())),
+    })
+}
+
 /// A page name, not a flag and not a settings file (`--settings my.toml` still works).
 fn is_page(a: &str) -> bool {
-    !a.starts_with("--") && !a.to_ascii_lowercase().ends_with(".toml") && !a.contains(['\\', '/'])
+    !is_link(a) && !a.starts_with("--") && !a.to_ascii_lowercase().ends_with(".toml") && !a.contains(['\\', '/'])
 }
 
 /// The settings file: any argument that isn't a flag or the page after --settings.
@@ -1291,11 +1307,30 @@ fn cfg_arg(args: &[String]) -> Option<&String> {
         .position(|a| a == "--settings")
         .map(|i| i + 1)
         .filter(|i| args.get(*i).is_some_and(|a| is_page(a)));
-    args.iter().enumerate().find(|(i, a)| !a.starts_with("--") && Some(*i) != page_arg).map(|(_, a)| a)
+    args.iter().enumerate().find(|(i, a)| !a.starts_with("--") && !is_link(a) && Some(*i) != page_arg).map(|(_, a)| a)
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // rwall://add/theme/<id>: open Settings on Get more and stop. The wallpaper is not started.
+    // Handled first and on its own: Windows passes only the link, so any other argument next to
+    // it (a flag, a settings file) is ignored and can't act.
+    if let Some(req) = link_request(&args) {
+        let cfg_path = std::env::current_exe().map(|p| p.with_file_name("wallpaper.toml")).unwrap_or("wallpaper.toml".into());
+        match req {
+            Ok(_) if args.len() != 1 => log("ignored a link that came with other arguments"),
+            Ok(what) => {
+                if !cfg_path.exists() {
+                    let _ = std::fs::write(&cfg_path, config::TEMPLATE);
+                }
+                if let Err(e) = open_settings(&cfg_path, Some("getmore"), &["--add", &what]) {
+                    log(&format!("link: {e}"));
+                }
+            }
+            Err(e) => log(&e),
+        }
+        return;
+    }
     if args.iter().any(|a| a == "--quit") {
         desktop::quit_running();
         return;
@@ -1447,6 +1482,31 @@ mod launch_tests {
         let a = args(&["--settings", "--egui"]);
         assert_eq!(settings_page(&a), None);
         assert_eq!(settings_page(&args(&["my.toml"])), None);
+    }
+
+    #[test]
+    fn links_are_never_a_page_or_a_settings_file() {
+        let a = args(&["rwall://add/theme/retro"]);
+        assert_eq!(cfg_arg(&a), None);
+        assert!(!is_page("rwall://add/theme/retro"));
+        assert!(!is_page("RWALL://add/theme/retro"));
+        let a = args(&["--settings", "rwall://add/theme/retro"]);
+        assert_eq!(settings_page(&a), None);
+        assert_eq!(cfg_arg(&a), None);
+        let a = args(&[r"C:\x\wallpaper.toml", "rwall://add/widget/clock"]);
+        assert_eq!(cfg_arg(&a).map(String::as_str), Some(r"C:\x\wallpaper.toml"));
+    }
+
+    #[test]
+    fn a_valid_link_goes_to_settings_and_a_bad_one_is_dropped() {
+        assert_eq!(link_request(&args(&["rwall://add/theme/retro-1"])), Some(Ok("theme:retro-1".into())));
+        assert_eq!(link_request(&args(&["RWALL://add/widget/clock/"])), Some(Ok("widget:clock".into())));
+        for bad in ["rwall://add/theme/", "rwall://add/theme/a?x=1", "rwall://add/theme/A", "rwall://add/other/a",
+                    "rwall://add/theme/a/b", "rwall://add/theme/https://evil.example/x.zip", "rwall://"] {
+            assert!(matches!(link_request(&args(&[bad])), Some(Err(_))), "{bad}");
+        }
+        assert_eq!(link_request(&args(&["--settings", "updates"])), None);
+        assert_eq!(link_request(&args(&["wallpaper.toml"])), None);
     }
 
     #[test]

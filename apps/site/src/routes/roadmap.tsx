@@ -7,7 +7,7 @@ export const Route = createFileRoute('/roadmap')({
   head: () =>
     seo(
       'Roadmap',
-      'What is coming next to RWall: snow that settles on the ground and trees, ponds that freeze with the real temperature, a theme list with one-click "Add to RWall", and more.',
+      'What is coming next to RWall: snow that settles on the ground and trees, ponds that freeze with the real temperature, one picture instead of four, and more. The theme list with "Add to RWall" arrived in 0.9.0.',
     ),
   component: Roadmap,
 })
@@ -48,10 +48,11 @@ const onePicture: Step = {
 const later: Step[] = [
   {
     title: 'A theme list inside RWall',
-    status: 'After that',
+    status: 'Done in 0.9.0',
     points: [
-      'A "Get more" page in RWall Settings with the themes and widgets from this site.',
-      'An "Add to RWall" button on this site. RWall always asks you first, and only downloads from this site\'s own storage.',
+      'RWall Settings has a "Get more" page with the themes and widgets from this site. It only looks at the list when you open that page.',
+      'Every theme and widget on this site has an "Add to RWall" button. RWall always asks you first, and only downloads from this site\'s own storage.',
+      'RWall checks the size and the checksum of the download, and checks the pack itself, before it adds anything.',
     ],
   },
   {

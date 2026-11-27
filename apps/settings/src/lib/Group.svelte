@@ -4,6 +4,7 @@
   import { svg } from './icons.js';
   import { call } from './api.js';
   import Row from './Row.svelte';
+  import { openGetMore } from './getmore.svelte.js';
 
   // Widgets: import from a folder or a .zip, remove one
   async function importWidget(kind) {
@@ -84,6 +85,7 @@
       <button class="btn small" onclick={() => importWidget('zip')}>Import .zip…</button>
       <button class="btn small" onclick={() => importWidget('folder')}>Import folder…</button>
       <button class="btn small" onclick={openFolder}>Open widgets folder</button>
+      <button class="btn small" onclick={() => openGetMore('widgets')}>Get more widgets</button>
     </div>
   {/if}
   {#if group.custom === 'widgetRemove'}

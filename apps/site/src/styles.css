@@ -778,3 +778,8 @@ a.plain:hover { color: var(--sun-text); }
   text-transform: none;
   color: inherit;
 }
+
+/* "Add to RWall" next to a download button, with its one-line note */
+.try-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.add-note { margin: 6px 0 0; }
+.try-foot .add-note { margin: 6px 0 0; }
