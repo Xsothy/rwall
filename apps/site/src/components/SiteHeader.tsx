@@ -1,6 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { releases } from '../content/releases'
+import { shipped as releases } from '../content/releases'
 import { site } from '../content/site'
 import { latestRelease } from '../lib/format'
 import { SectionLink } from './SectionLink'

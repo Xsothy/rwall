@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { releases } from '../content/releases'
+import { shipped as releases } from '../content/releases'
 import { site } from '../content/site'
 import { sources } from '../content/sources'
 import type { Feature } from '../content/types'

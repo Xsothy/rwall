@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import { features } from './src/content/features.ts'
-import { releases } from './src/content/releases.ts'
+import { shipped as releases } from './src/content/releases.ts'
 import { themes } from './src/content/themes.ts'
 
 // The feature slugs the brief fixes. Each feature is a section of the home page (/#<slug>),

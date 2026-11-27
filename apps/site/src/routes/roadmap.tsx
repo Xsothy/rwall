@@ -34,6 +34,17 @@ const weather = [
   'Picking the snow look by hand shows the full effect.',
 ]
 
+const onePicture: Step = {
+  title: 'One picture is enough',
+  status: 'Planned',
+  points: [
+    'Today a scene needs four pictures: dawn, day, dusk and night, all with the same framing.',
+    'Next, you only add the Day picture. RWall makes dawn, dusk and night from it by itself, with a colour lookup table: each colour of the picture is swapped for its evening or night colour.',
+    'Pixel art stays crisp, because colours are swapped one for one, not blurred or painted over.',
+    'Your own four pictures still work, and win when you have them.',
+  ],
+}
+
 const later: Step[] = [
   {
     title: 'A theme list inside RWall',
@@ -97,6 +108,16 @@ function Roadmap() {
           Idea from SpriteCook's article{' '}
           <a href="https://www.spritecook.ai/blog/2d-pixel-art-snow-and-ice" rel="noopener noreferrer">
             2D pixel art snow and ice
+          </a>
+          .
+        </p>
+      </StepCard>
+
+      <StepCard s={onePicture} id="one-picture">
+        <p className="note">
+          Idea from SpriteCook's article{' '}
+          <a href="https://www.spritecook.ai/blog/pixel-art-day-night-cycle-color-lookup-table" rel="noopener noreferrer">
+            Pixel art day and night cycle with a color lookup table
           </a>
           .
         </p>

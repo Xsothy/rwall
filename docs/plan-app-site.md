@@ -161,6 +161,17 @@ Decided by the owner (2026-11-27):
   - The exact limits are to be tuned when it is built. Write them in one place in `crates/core`
     so they are easy to change.
 
+## Also planned: one picture, four times of day (added 2026-11-27, not started)
+
+Idea from SpriteCook's "Pixel art day and night cycle with a color lookup table":
+https://www.spritecook.ai/blog/pixel-art-day-night-cycle-color-lookup-table (already listed as
+an idea in the site's `sources.ts`, id `one-picture-four-times`).
+- Goal: the user adds only the Day picture, and RWall makes dawn, dusk and night from it with
+  colour lookup tables (each colour swapped one for one, so pixel art stays crisp).
+- The user's own four pictures still work and take priority over the made ones.
+- In `crates/core`, so the site's live preview and theme maker can use it too.
+- Read the article in full before planning the details.
+
 ## Phase 2: theme list and "Add to RWall" (agreed, not started)
 
 - `catalog.json` on the site: themes, widgets, latest version, sizes, sha256, thumbnails,

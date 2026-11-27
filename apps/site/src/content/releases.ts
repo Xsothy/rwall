@@ -15,15 +15,35 @@ export const releases: Release[] = [
   {
     version: '0.8.1',
     date: '2026-11-26', // TODO(release): the day it ships
-    title: 'RWall 0.8.1', // TODO(release): headline from the release post
+    title: '📡 RWall 0.8.1 — Widgets with live data',
     file: 'rwall-setup-0.8.1.exe',
     sizeBytes: 0, // filled by: node scripts/release.mjs prepare
     sha256: '', // filled by: node scripts/release.mjs prepare
-    kickstart: [],
+    // Written by Claude for the owner (from the 0.8.1 commits); change the words as you like.
+    installNote:
+      'Already on 0.8.0? RWall offers this update by itself: click **Update now**. Or run `rwall-setup-0.8.1.exe` over your current RWall. It keeps all your settings and pictures.',
+    kickstart: [
+      'Settings → Updates: click **Check now** to get 0.8.1 if RWall has not offered it yet.',
+      'Making a widget? Add a `[feed]` with an https:// address to its `widget.toml`, and RWall fetches it for your widget every 15 minutes (see the Widgets page).',
+      'Settings → Widgets: **Import .zip…** now also takes a zip with `widget.toml` right at the top.',
+    ],
     sections: [
       {
         heading: '✨ New',
-        items: [], // TODO(release): the changelog, in the owner's words
+        items: [
+          '📡 Widgets can show live data from the web: a widget names one https:// address, and RWall fetches it in the background (every 15 minutes, or as often as the widget says)',
+          '🔑 A widget can send a key you type in its settings, for services that need one. Change the key and RWall fetches again at once',
+          '🔒 The widget itself still has no network: RWall fetches only the one address the widget names, at most 16 KB',
+        ],
+      },
+      {
+        heading: '🛠 Fixes',
+        items: [
+          '💥 Importing a widget zip with widget.toml at the top no longer crashes Settings',
+          '⏻ Updating no longer turns "Start with Windows" back on when you had switched it off',
+          '📰 After an update, Settings opens on the What\'s new page as it should',
+          '🧩 The app and the live preview on this site now share one engine, so a theme looks the same in both',
+        ],
       },
     ],
   },
@@ -344,3 +364,8 @@ export const releases: Release[] = [
     ],
   },
 ]
+
+/** The releases the site shows. A new entry from scripts/version.mjs is a draft until
+ * `node scripts/release.mjs prepare` fills its sha256, so an unfinished version never goes live
+ * with an empty changelog and a missing installer. (The scripts read `releases` itself.) */
+export const shipped: Release[] = releases.filter((r) => r.sha256 !== '')

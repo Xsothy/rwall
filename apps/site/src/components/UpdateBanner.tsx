@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { releases } from '../content/releases'
+import { shipped as releases } from '../content/releases'
 import { isOlderThan, tellsAboutUpdates } from '../lib/releases'
 
 /** The newest release: the first entry of releases.ts (scripts/version.mjs adds new ones on top). */
