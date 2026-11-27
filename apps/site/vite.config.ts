@@ -21,7 +21,7 @@ const expectedSlugs = [
 const missing = expectedSlugs.filter((s) => !features.some((f) => f.slug === s))
 if (missing.length) throw new Error(`[rwall-site] features.ts has no section for: ${missing.join(', ')}`)
 
-const staticPages = ['/', '/features', '/origin', '/releases', '/themes', '/widgets']
+const staticPages = ['/', '/features', '/origin', '/releases', '/themes', '/widgets', '/roadmap']
 
 export default defineConfig({
   server: { port: 3000 },

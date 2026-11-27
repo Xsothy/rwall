@@ -19,6 +19,7 @@ export function SiteFooter() {
           <Link to="/releases">Releases</Link>
           <Link to="/themes">Themes</Link>
           <Link to="/widgets">Widgets</Link>
+          <Link to="/roadmap">Roadmap</Link>
           <SectionLink to="/origin" id="sources">Sources &amp; credits</SectionLink>
         </nav>
       </div>

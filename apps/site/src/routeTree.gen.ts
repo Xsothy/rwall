@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as OriginRouteImport } from './routes/origin'
+import { Route as RoadmapRouteImport } from './routes/roadmap'
 import { Route as ThemesRouteImport } from './routes/themes'
 import { Route as WidgetsRouteImport } from './routes/widgets'
 import { Route as DevTimelineRouteImport } from './routes/dev.timeline'
@@ -32,6 +33,11 @@ const FeaturesRoute = FeaturesRouteImport.update({
 const OriginRoute = OriginRouteImport.update({
   id: '/origin',
   path: '/origin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoadmapRoute = RoadmapRouteImport.update({
+  id: '/roadmap',
+  path: '/roadmap',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ThemesRoute = ThemesRouteImport.update({
@@ -69,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/features': typeof FeaturesRoute
   '/origin': typeof OriginRoute
+  '/roadmap': typeof RoadmapRoute
   '/themes': typeof ThemesRoute
   '/widgets': typeof WidgetsRoute
   '/dev/timeline': typeof DevTimelineRoute
@@ -80,6 +87,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/features': typeof FeaturesRoute
   '/origin': typeof OriginRoute
+  '/roadmap': typeof RoadmapRoute
   '/themes': typeof ThemesRoute
   '/widgets': typeof WidgetsRoute
   '/dev/timeline': typeof DevTimelineRoute
@@ -92,6 +100,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/features': typeof FeaturesRoute
   '/origin': typeof OriginRoute
+  '/roadmap': typeof RoadmapRoute
   '/themes': typeof ThemesRoute
   '/widgets': typeof WidgetsRoute
   '/dev/timeline': typeof DevTimelineRoute
@@ -105,6 +114,7 @@ export interface FileRouteTypes {
     | '/'
     | '/features'
     | '/origin'
+    | '/roadmap'
     | '/themes'
     | '/widgets'
     | '/dev/timeline'
@@ -116,6 +126,7 @@ export interface FileRouteTypes {
     | '/'
     | '/features'
     | '/origin'
+    | '/roadmap'
     | '/themes'
     | '/widgets'
     | '/dev/timeline'
@@ -127,6 +138,7 @@ export interface FileRouteTypes {
     | '/'
     | '/features'
     | '/origin'
+    | '/roadmap'
     | '/themes'
     | '/widgets'
     | '/dev/timeline'
@@ -139,6 +151,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   FeaturesRoute: typeof FeaturesRoute
   OriginRoute: typeof OriginRoute
+  RoadmapRoute: typeof RoadmapRoute
   ThemesRoute: typeof ThemesRoute
   WidgetsRoute: typeof WidgetsRoute
   DevTimelineRoute: typeof DevTimelineRoute
@@ -168,6 +181,13 @@ declare module '@tanstack/react-router' {
       path: '/origin'
       fullPath: '/origin'
       preLoaderRoute: typeof OriginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/roadmap': {
+      id: '/roadmap'
+      path: '/roadmap'
+      fullPath: '/roadmap'
+      preLoaderRoute: typeof RoadmapRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/themes': {
@@ -219,6 +239,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   FeaturesRoute: FeaturesRoute,
   OriginRoute: OriginRoute,
+  RoadmapRoute: RoadmapRoute,
   ThemesRoute: ThemesRoute,
   WidgetsRoute: WidgetsRoute,
   DevTimelineRoute: DevTimelineRoute,

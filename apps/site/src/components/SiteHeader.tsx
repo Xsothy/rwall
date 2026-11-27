@@ -20,6 +20,7 @@ const PAGES = [
   { to: '/releases', label: 'Releases' },
   { to: '/themes', label: 'Themes' },
   { to: '/widgets', label: 'Widgets' },
+  { to: '/roadmap', label: 'Roadmap' },
 ] as const
 
 /** On the home page: the section the reader is in (its top has passed under the header). */

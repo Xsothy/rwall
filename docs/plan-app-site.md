@@ -100,6 +100,67 @@ all, plus the site's `apps/site/src/content/releases.ts` entry.
    4. Deploy the site.
    5. The owner posts on Telegram.
 
+## Next: snow that settles (winter look) (planned 2026-11-27, not started)
+
+Idea from SpriteCook's "2D pixel art snow and ice" (2026-11-25):
+https://www.spritecook.ai/blog/2d-pixel-art-snow-and-ice. Today RWall only has falling snow
+(`particles = "snow"`). This adds snow that builds up on the ground, trees and roofs, and a pond
+that freezes. It goes in `crates/core`, so the website's live preview and the app get it at the
+same time.
+
+How the article does it:
+- **Bake once, switch in hard steps.** At load, each pixel gets a stage number and a snow tone.
+  The shader only compares it with the current stage. A stage switches on in one frame and never
+  fades, because a fade looks like a filter.
+- **Ground, 4 stages:** small clusters (about 2% of the ground), then bigger clusters (about 7%),
+  then most open ground (about 49%), then the rest. Edges are rough, with loose pixels and some
+  holes left for the next stage. Sheltered spots (under trees, dark ground) come last.
+- **Snow tones:** five cold tones (#546088 to #f8faff) taken from the ground's own brightness,
+  so the grass and stone texture still shows through.
+- **Caps on tree crowns, bushes, rocks and roofs:** only on lit tops. Big trees about 4 to 5
+  rows deep, bushes and rocks about 3. The dark outline stays, and snow never goes on shaded
+  sides, which looks like mould.
+- **Winter colour grade:** colours slowly turn greyer and bluer as the stages come in, and the
+  shadows turn blue.
+- **Frozen pond:** the ice grows in from the shore, using a still copy of the water so ripples
+  stop under it. It gets a light rim, two glare lines, a few cracks, and then snow on the ice.
+- **Timing:** ground and trees use separate, uneven times, so it doesn't sound like a clock
+  tick. In the clip, snow starts settling after about 5 s and is fully settled by about 15 s.
+
+How it fits RWall:
+- The scene masks already mark water (red), tree crowns (green) and bushes (blue), and
+  `motion.rs` already knows each water pixel's distance from the shore. The ground is the
+  black, "still" part of the mask.
+- When the weather is snow (live or simulated), snow builds up over a few minutes, not
+  15 s. When the snow stops, it stays for a while and then melts in reverse stages.
+- A setting: `[effects] settle_snow = true` (new key; old config files keep working).
+- Night: the snow tones dim with the scene, like the water glints do now.
+
+Website:
+- A "Snow" button on `/themes/<id>/try` that runs the whole build-up in about 15 s.
+- A short before/after clip (summer and winter, same scene) on the features page and in the
+  release notes.
+
+Checks: stage 1 under 3% of the ground; the pond and paths never get ground snow; each stage
+switches in exactly one frame; the `--record` frames for scenes without snow are unchanged;
+the wasm build size and the phone frame rate stay about the same.
+
+Decided by the owner (2026-11-27):
+- **Speed:** in the app, snow builds up over a few minutes, not 15 s. The website's "Snow"
+  button stays fast (about 15 s).
+- **Only in snowy scenes:** snow settles and the pond freezes only when the look is snow
+  (live snow weather, or snow picked by hand). Never in rain, sun or fog.
+- **Live weather sets how far it goes:**
+  - How hard it snows sets how many ground and tree stages appear: light snow stops at stage 1
+    or 2, and heavy snow reaches stage 4.
+  - How cold it is sets the pond: above 0 °C it stays open water, a little below 0 °C only an
+    ice rim forms at the shore, and well below 0 °C (about −5 °C or colder) the pond freezes over
+    and then gets snow on top.
+  - Snow picked by hand (`simulate = "snow"`, or the website button) uses heavy snow and
+    −5 °C, so the full effect shows.
+  - The exact limits are to be tuned when it is built. Write them in one place in `crates/core`
+    so they are easy to change.
+
 ## Phase 2: theme list and "Add to RWall" (agreed, not started)
 
 - `catalog.json` on the site: themes, widgets, latest version, sizes, sha256, thumbnails,
