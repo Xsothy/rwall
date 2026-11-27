@@ -14,11 +14,11 @@ import type { Release } from './types'
 export const releases: Release[] = [
   {
     version: '0.8.1',
-    date: '2026-11-26', // TODO(release): the day it ships
+    date: '2026-11-27',
     title: '📡 RWall 0.8.1 — Widgets with live data',
     file: 'rwall-setup-0.8.1.exe',
-    sizeBytes: 0, // filled by: node scripts/release.mjs prepare
-    sha256: '', // filled by: node scripts/release.mjs prepare
+    sizeBytes: 35125004,
+    sha256: '884ef5067b62a214fe978e53997a560d3ea05e0276ac52549454a6de50391fcf',
     // Written by Claude for the owner (from the 0.8.1 commits); change the words as you like.
     installNote:
       'Already on 0.8.0? RWall offers this update by itself: click **Update now**. Or run `rwall-setup-0.8.1.exe` over your current RWall. It keeps all your settings and pictures.',

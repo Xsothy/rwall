@@ -1,21 +1,20 @@
 {
   "schema": 1,
-  "version": "0.8.0",
-  "date": "2026-11-26",
-  "title": "🔔 RWall 0.8.0 — Updates come to you",
+  "version": "0.8.1",
+  "date": "2026-11-27",
+  "title": "📡 RWall 0.8.1 — Widgets with live data",
   "notes": [
-    "🔔 RWall tells you when a new version is out, with a notification and a blue dot on the widget",
-    "⬇️ One click on Update now: it downloads, installs and restarts the wallpaper, and keeps your settings",
-    "🔒 Updates are signed, so RWall only installs real RWall updates"
+    "📡 Widgets can show live data from the web: a widget names one https:// address, and RWall fetches it in the background (every 15 minutes, or as often as the widget says)",
+    "🔑 A widget can send a key you type in its settings, for services that need one. Change the key and RWall fetches again at once",
+    "🔒 The widget itself still has no network: RWall fetches only the one address the widget names, at most 16 KB"
   ],
   "tips": [
-    "Open Settings → Updates: it shows the version you have. Click **Check now** to look for a newer one any time.",
-    "From now on, when a new version is out, RWall tells you with a small notification and a blue dot on the weather widget. Click **Update now** and it installs by itself.",
-    "Not now? Click **Later** (it asks again in 7 days) or **Skip this version**.",
-    "Don't want checks at all? Switch off **Check for updates** in Settings → Updates."
+    "Settings → Updates: click **Check now** to get 0.8.1 if RWall has not offered it yet.",
+    "Making a widget? Add a `[feed]` with an https:// address to its `widget.toml`, and RWall fetches it for your widget every 15 minutes (see the Widgets page).",
+    "Settings → Widgets: **Import .zip…** now also takes a zip with `widget.toml` right at the top."
   ],
-  "release_url": "https://rwall.lorsothy.app/releases/0.8.0",
-  "installer_url": "https://s3.lorsothy.app/rwall/installers/rwall-setup-0.8.0.exe",
-  "size": 35086608,
-  "sha256": "e81fbde0de76b9c68c583ad6ead9e8be7fd456532fcc44c9e9e4dfa4f2a92abf"
+  "release_url": "https://rwall.lorsothy.app/releases/0.8.1",
+  "installer_url": "https://s3.lorsothy.app/rwall/installers/rwall-setup-0.8.1.exe",
+  "size": 35125004,
+  "sha256": "884ef5067b62a214fe978e53997a560d3ea05e0276ac52549454a6de50391fcf"
 }
