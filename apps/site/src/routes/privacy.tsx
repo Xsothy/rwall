@@ -75,7 +75,7 @@ function Privacy() {
             <b>We will show the numbers</b> on this site once they are big enough to mean something.
           </li>
           <li>
-            <b>Every update is signed and checked</b> before RWall installs it.
+            <b>Every update is checked</b> before RWall installs it, so a fake or changed file is refused.
           </li>
         </ul>
       </section>
@@ -181,30 +181,48 @@ function Privacy() {
         <Heading level={2} id="safe">
           Why RWall is safe to install
         </Heading>
-        <ul>
+        <ul className="safe-list">
           <li>
-            <b>Signed updates.</b> Each new version is signed with a private key that only the maker of RWall holds.
-            RWall checks the signature and the file's checksum before it installs anything. A changed or fake file is
-            refused.
+            <b>Updates come with a seal.</b> Every new version of RWall carries a kind of seal that only its maker can
+            make. Before updating, RWall checks the seal. If anyone changed the file on the way, the seal doesn't
+            match and RWall won't install it.
           </li>
           <li>
-            <b>Files are never swapped.</b> A version's installer is never replaced after release, so a file you
-            downloaded once always matches its checksum on the release page.
+            <b>Nothing happens without your click.</b> RWall never installs an update, or adds a theme or a widget,
+            until you press the button yourself.
           </li>
           <li>
-            <b>It asks first.</b> RWall never downloads a theme or widget, or installs an update, until you click.
+            <b>Themes and widgets are checked too.</b> Before adding one, RWall makes sure it is exactly the file
+            listed on this website, nothing more and nothing different.
           </li>
           <li>
-            <b>Every theme and widget is checked:</b> its size, its checksum and every file in it, before it's added.
+            <b>It stays in its own corner.</b> RWall installs only for you, in your own folder. It doesn't ask for the
+            password that lets programs change all of Windows, and it can't touch other people on the same PC.
           </li>
           <li>
-            <b>No admin rights needed.</b> RWall installs for your user only, into your own folder, and doesn't
-            touch other people's accounts.
-          </li>
-          <li>
-            <b>Easy to remove.</b> Uninstall it from Windows Settings → Apps. Your normal wallpaper comes back.
+            <b>Easy to remove.</b> Open Windows Settings → Apps, find RWall and click Uninstall. Your normal
+            wallpaper comes back.
           </li>
         </ul>
+        <details className="tech-details">
+          <summary>For technical readers</summary>
+          <ul>
+            <li>
+              The update file (<code>/update/latest.json</code>) is signed with an Ed25519 key (minisign format). The
+              public key is built into RWall, and the private key never leaves its maker. RWall checks the signature,
+              then the installer's size and SHA-256, before running it.
+            </li>
+            <li>A released installer is never replaced, so its SHA-256 on the release page always stays the same.</li>
+            <li>
+              Theme and widget packs are checked against <code>catalog.json</code>: allowed hosts only, the exact size
+              and SHA-256, and every file in the zip is checked before the pack is added.
+            </li>
+            <li>
+              The installer runs with <code>PrivilegesRequired=lowest</code> (no UAC prompt) and installs to{' '}
+              <code>%LOCALAPPDATA%\Programs\rwall</code>.
+            </li>
+          </ul>
+        </details>
       </section>
 
       <section className="prose" aria-labelledby="contact">
