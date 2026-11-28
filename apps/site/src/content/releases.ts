@@ -13,6 +13,34 @@ import type { Release } from './types'
 
 export const releases: Release[] = [
   {
+    version: '0.9.1',
+    date: '2026-11-28',
+    title: '🧭 RWall 0.9.1 — A simpler Settings window',
+    file: 'rwall-setup-0.9.1.exe',
+    sizeBytes: 35227426,
+    sha256: 'ef164453f8eec3b7af03309276e4871f5b5a25d7bb513cd0f99a97cf12df665a',
+    // Written by Claude for the owner (from the 0.9.1 work); change the words as you like.
+    installNote:
+      'Already on 0.8.0 or newer? RWall offers this update by itself: click **Update now**. Or run `rwall-setup-0.9.1.exe` over your current RWall. It keeps all your settings and pictures.',
+    kickstart: [
+      'Open Settings: the new **Home** page shows what is on your desktop, with Start, Stop and your quick settings.',
+      'Click **Look**, **Weather**, **Widgets** or **About** in the menu: the pages that belong together are tabs at the top.',
+      'Everything is still there. Can\'t find a setting? Press **Ctrl K** and type a word like “rain” or “fps”.',
+    ],
+    sections: [
+      {
+        heading: '✨ A simpler Settings window',
+        items: [
+          '🧭 The menu has 7 items instead of 15: Home, Pictures, Look, Weather, Widgets, Get more and About',
+          '🗂 Pages that belong together are tabs, for example Look has Effects, Light & colour and Weather looks',
+          '🏠 New Home page: your wallpaper, the version you have and shortcuts to What\'s new, Get more and Pictures',
+          '💬 Messages show in a popup instead of a bar at the top: adding a theme, a new version, and errors',
+          '⌨️ Escape closes a popup, also after you clicked inside it',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-11-27',
     title: '🎁 RWall 0.9.0 — Get more themes',

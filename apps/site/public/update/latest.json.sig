@@ -1,4 +1,4 @@
 untrusted comment: signature from rwall release key
-RUQsqpivxQLUs9kxCArc/IY0nhCyPIgcE7lXw90f6IaGUSDp0uoNvYotKBndX6UyaV+AiOqJ0XeonRuvsIVrE7TOCGUeCshaoAo=
-trusted comment: timestamp:1795776133	file:latest.json	version:0.9.0
-fbQGAwASD3dcQ0OADRjS727bjFiHybcIVGqK4cIZCNYpRw7N9bh3r5Y3gi45RpzmrRstx6zZtc7n6kRCeXNtCA==
+RUQsqpivxQLUsySsw1naiFAaf6lhtnuBSX3WlihNaLTb4ITu4Jhh5TJM5/KgTNbcgA+zFlHkz9pY1NR5TfCaJeqcELfOE5wZ6QI=
+trusted comment: timestamp:1795838419	file:latest.json	version:0.9.1
+23EBYbGQublOPyPgeGWLBN20hSAKEGW3W8Ai5y6z4if2d5wvI2gV/dY7+rodk/p5NaSKlUexqdj9+9UdSriQBg==

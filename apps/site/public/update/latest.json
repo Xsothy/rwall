@@ -1,21 +1,20 @@
 {
   "schema": 1,
-  "version": "0.9.0",
-  "date": "2026-11-27",
-  "title": "🎁 RWall 0.9.0 — Get more themes",
+  "version": "0.9.1",
+  "date": "2026-11-28",
+  "title": "🧭 RWall 0.9.1 — A simpler Settings window",
   "notes": [
-    "🎁 New Get more page in Settings: add themes and widgets from this website with one click",
-    "🔗 Add to RWall buttons on this website open RWall right on that theme or widget",
-    "✋ RWall always asks first, and nothing downloads before you click Add"
+    "🧭 The menu has 7 items instead of 15: Home, Pictures, Look, Weather, Widgets, Get more and About",
+    "🗂 Pages that belong together are tabs, for example Look has Effects, Light & colour and Weather looks",
+    "🏠 New Home page: your wallpaper, the version you have and shortcuts to What's new, Get more and Pictures"
   ],
   "tips": [
-    "Open Settings → **Get more**. Click **Add** on a theme, then **Add** again on the card. When it is done, click **Use it now**.",
-    "On the Pictures page, **Get more themes** takes you there too. On the Widgets page, **Get more widgets**.",
-    "On this website, open a theme and click **Add to RWall**: RWall opens and asks before it adds anything.",
-    "Add a theme you already have and pick **Keep both** to get a second copy named \"<name> (2)\"."
+    "Open Settings: the new **Home** page shows what is on your desktop, with Start, Stop and your quick settings.",
+    "Click **Look**, **Weather**, **Widgets** or **About** in the menu: the pages that belong together are tabs at the top.",
+    "Everything is still there. Can't find a setting? Press **Ctrl K** and type a word like “rain” or “fps”."
   ],
-  "release_url": "https://rwall.lorsothy.app/releases/0.9.0",
-  "installer_url": "https://s3.lorsothy.app/rwall/installers/rwall-setup-0.9.0.exe",
-  "size": 35248082,
-  "sha256": "71969b9868cbd624d1f563e7903d2943329549335628f70b737ed85b878c854d"
+  "release_url": "https://rwall.lorsothy.app/releases/0.9.1",
+  "installer_url": "https://s3.lorsothy.app/rwall/installers/rwall-setup-0.9.1.exe",
+  "size": 35227426,
+  "sha256": "ef164453f8eec3b7af03309276e4871f5b5a25d7bb513cd0f99a97cf12df665a"
 }

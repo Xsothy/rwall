@@ -4144,7 +4144,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rwall"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "eframe",
  "fontdue",
@@ -4170,7 +4170,7 @@ dependencies = [
 
 [[package]]
 name = "rwall-core"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "bytemuck",
  "image",
@@ -4184,7 +4184,7 @@ dependencies = [
 
 [[package]]
 name = "rwall-packs"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "image",
  "rwall-update",
@@ -4198,7 +4198,7 @@ dependencies = [
 
 [[package]]
 name = "rwall-settings"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "base64 0.22.1",
  "fontdue",
@@ -4222,7 +4222,7 @@ dependencies = [
 
 [[package]]
 name = "rwall-update"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "minisign-verify",
  "serde",
@@ -4233,7 +4233,7 @@ dependencies = [
 
 [[package]]
 name = "rwall-web"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "console_error_panic_hook",
  "image",
