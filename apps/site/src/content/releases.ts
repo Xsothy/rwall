@@ -13,6 +13,37 @@ import type { Release } from './types'
 
 export const releases: Release[] = [
   {
+    version: '0.9.0',
+    date: '2026-11-27',
+    title: '🎁 RWall 0.9.0 — Get more themes',
+    file: 'rwall-setup-0.9.0.exe',
+    sizeBytes: 35248082,
+    sha256: '71969b9868cbd624d1f563e7903d2943329549335628f70b737ed85b878c854d',
+    // Written by Claude for the owner (from the 0.9.0 work); change the words as you like.
+    installNote:
+      'Already on 0.8.0 or newer? RWall offers this update by itself: click **Update now**. Or run `rwall-setup-0.9.0.exe` over your current RWall. It keeps all your settings and pictures.',
+    kickstart: [
+      'Open Settings → **Get more**. Click **Add** on a theme, then **Add** again on the card. When it is done, click **Use it now**.',
+      'On the Pictures page, **Get more themes** takes you there too. On the Widgets page, **Get more widgets**.',
+      'On this website, open a theme and click **Add to RWall**: RWall opens and asks before it adds anything.',
+      'Add a theme you already have and pick **Keep both** to get a second copy named "<name> (2)".',
+    ],
+    sections: [
+      {
+        heading: '✨ New: a theme list inside RWall',
+        items: [
+          '🎁 New Get more page in Settings: add themes and widgets from this website with one click',
+          '🔗 Add to RWall buttons on this website open RWall right on that theme or widget',
+          '✋ RWall always asks first, and nothing downloads before you click Add',
+          '🔒 Every download is checked: its size, its checksum and every file in the pack',
+          '🖼 A theme becomes a new scene on the Pictures page; your own pictures and settings stay as they are',
+          '🔁 Same name already there? You choose Replace or Keep both',
+          '🕵️ RWall only goes online for the list when you open Get more',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.8.1',
     date: '2026-11-27',
     title: '📡 RWall 0.8.1 — Widgets with live data',
