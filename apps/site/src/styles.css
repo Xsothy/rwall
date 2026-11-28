@@ -136,6 +136,21 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .site-nav a[aria-current="page"] { background: var(--panel); box-shadow: var(--shadow); font-weight: 650; }
 .theme-toggle { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; color: var(--muted); font-size: 13px; }
 .theme-toggle:hover { color: var(--ink); }
+/* on wide screens the theme switch is just its icon */
+.site-nav .theme-toggle { width: 36px; padding: 0; justify-content: center; }
+.site-nav .theme-toggle-label { display: none; }
+/* More: Roadmap and Origin */
+.nav-more { position: relative; }
+.more-btn { display: inline-flex; align-items: center; gap: 4px; padding: 7px 8px 7px 10px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-weight: 500; font-size: 15px; cursor: pointer; }
+.more-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.more-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.more-btn:hover, .more-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--line) 55%, transparent); }
+.more-btn.here { background: var(--panel); box-shadow: var(--shadow); font-weight: 650; }
+.site-nav .more-list { display: none; position: absolute; right: 0; top: calc(100% + 8px); min-width: 250px; list-style: none; margin: 0; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); z-index: 30; }
+.site-nav .more-list.open { display: block; }
+.site-nav .more-list a { padding: 9px 10px; }
+.more-list b { display: block; font-weight: 600; }
+.more-list small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; margin-top: 2px; }
 
 @media (max-width: 900px) {
   .menu-btn { display: grid; }
@@ -144,6 +159,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .site-nav ul { flex-direction: column; }
   .site-nav a { padding: 11px 12px; font-size: 16px; }
   .theme-toggle { align-self: flex-start; }
+  .site-nav .theme-toggle { width: auto; padding: 0 10px; }
+  .site-nav .theme-toggle-label { display: inline; }
+  .more-btn { display: none; }
+  .site-nav .more-list, .site-nav .more-list.open { display: block; position: static; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  .site-nav .more-list a { padding: 11px 12px; }
+  .more-list b { font-weight: 500; }
+  .more-list small { display: none; }
 }
 
 /* ---------- footer ---------- */
@@ -545,8 +567,9 @@ a.plain:hover { color: var(--sun-text); }
 }
 
 /* ---------- redesign (2026-11-20): short home page; features and origin on their own pages ---------- */
-.header-dl { margin-left: 4px; min-height: 34px; padding: 0 14px; font-size: 14px; }
-@media (max-width: 900px) { .header-dl { display: none; } }
+.site-nav .header-dl { display: inline-flex; margin-left: 4px; min-height: 34px; padding: 0 14px; font-size: 14px; }
+/* a real button at the end of the phone menu */
+@media (max-width: 900px) { .site-nav .header-dl { align-self: flex-start; margin: 4px 0 0; min-height: 40px; padding: 0 16px; font-size: 15px; } }
 
 /* hero: plain picture vs live */
 .hero-top { display: flex; flex-wrap: wrap; gap: 18px 40px; align-items: flex-end; justify-content: space-between; margin-bottom: 24px; }
