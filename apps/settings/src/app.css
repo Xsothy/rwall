@@ -96,6 +96,20 @@ nav { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-hei
 .page { max-width: 900px; width: 100%; margin-inline: auto; padding: 28px 28px 80px; display: flex; flex-direction: column; gap: 22px; }
 .page-head h1 { font: 650 30px/1.1 var(--f-display); letter-spacing: -.02em; margin: 0; text-wrap: balance; }
 .page-head p { color: var(--muted); margin: 6px 0 0; max-width: 62ch; }
+/* tabs under a menu item (Look → Effects, Light & colour, Weather looks) */
+.page-tabs { display: flex; gap: 4px; margin: 14px 0 2px; padding: 3px; background: var(--sunk); border: 1px solid var(--line); border-radius: 9px; width: fit-content; max-width: 100%; overflow-x: auto; }
+.page-tab { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; font-weight: 500; white-space: nowrap; }
+.page-tab svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.page-tab:hover { color: var(--ink); }
+.page-tab[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+.page-tab[aria-selected="true"] svg { stroke: var(--sun); }
+/* Home: version and shortcuts */
+.home-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 18px; }
+.home-ver { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.home-ver b { font-weight: 600; }
+.home-ver span { color: var(--muted); font-size: 13px; }
+.home-go { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.home-go .btn svg { width: 16px; height: 16px; stroke: var(--muted); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 .group { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
 .group-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px 4px; flex-wrap: wrap; }
@@ -237,6 +251,7 @@ mark { background: var(--sun-soft); color: inherit; border-radius: 2px; }
   .side { border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; gap: 10px; }
   nav { flex-direction: row; overflow-x: auto; flex: none; padding-bottom: 2px; }
   .nav-group, .mode-note { display: none; }
+  .home-go { margin-left: 0; }
   .nav-btn { width: auto; white-space: nowrap; }
   .sunstrip, .page { padding-inline: 16px; }
   .row { grid-template-columns: 1fr; }
@@ -303,7 +318,7 @@ mark { background: var(--sun-soft); color: inherit; border-radius: 2px; }
 .gm-act { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 14px 14px; }
 .gm-tabs + .upd-banner, .upd-banner + .upd-banner, .upd-banner + .upd-card { margin-top: 14px; }
 .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: grid; place-items: center; padding: 16px; z-index: 50; }
-.dialog { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; max-width: 460px; width: 100%; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.dialog { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; max-width: 520px; width: 100%; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
 .dialog h2 { margin: 0; font: 600 17px/1.35 var(--f-body); }
 .dialog p { margin: 0; color: var(--muted); font-size: 13.5px; }
 .dialog .actions { display: flex; gap: 8px; margin-top: 6px; }

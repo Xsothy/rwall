@@ -114,7 +114,7 @@
         {#if gm.result.kind === 'theme'}
           <p>It is a new scene on the Pictures page. Your own pictures were not changed.</p>
         {:else}
-          <p>Open the Widgets page and switch on “Show it” to put it on the desktop.</p>
+          <p>Open Widgets → Your widgets and switch on “Show it” to put it on the desktop.</p>
         {/if}
         {#each gm.result.warnings || [] as w}<p>Note: {w}</p>{/each}
         <div class="actions">

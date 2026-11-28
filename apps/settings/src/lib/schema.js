@@ -78,20 +78,21 @@ export function pages(snap, ui) {
   const tone = snap.tones.find((t) => t.cond === ui.tone) || snap.tones[0];
 
   return [
-    { id: 'wallpaper', name: 'Wallpaper', icon: 'wallpaper', sect: 'General',
-      intro: 'Start or stop the wallpaper, and choose whether it starts with Windows.',
+    { id: 'wallpaper', name: 'Home', icon: 'home',
+      intro: 'Start or stop the wallpaper, see what is on screen, and change the things you change most.',
       groups: [
         { custom: 'hero' },
+        { custom: 'homelinks' },
         { title: 'Quick settings', items: [
           { type: 'scene', label: 'Scene', help: 'Which set of pictures is on the desktop. Make and edit scenes in Pictures.', id: 'quick-scene' },
           { type: 'select', path: ['weather', 'simulate'], label: 'Weather shown', opts: ['live', 'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow'], labels: ['Live (the real weather)', 'Clear', 'Cloudy', 'Rain', 'Storm', 'Fog', 'Snow'], def: 'live', help: 'Try a weather look on the desktop. Live follows the real weather.' },
-          I(['fps'], 'Frame rate', 5, 60, 30, { unit: 'fps', help: 'Lower saves GPU and battery. More savings in Performance.', id: 'quick-fps' }),
+          I(['fps'], 'Frame rate', 5, 60, 30, { unit: 'fps', help: 'Lower saves GPU and battery. More savings in About → Performance.', id: 'quick-fps' }),
         ]},
         { title: 'Startup', items: [{ type: 'startup', label: 'Start with Windows', help: 'The wallpaper starts by itself when you sign in.', id: 'startup' }] },
         { custom: 'reset' },
       ]},
 
-    { id: 'pictures', name: 'Pictures', icon: 'pictures', sect: 'General',
+    { id: 'pictures', name: 'Pictures', icon: 'pictures',
       intro: 'One picture for each part of the day: the same scene with the same framing. They blend along the real sun.',
       groups: [
         { custom: 'pictures' },
@@ -103,11 +104,11 @@ export function pages(snap, ui) {
         ]},
       ]},
 
-    { id: 'getmore', name: 'Get more', icon: 'getmore', sect: 'General',
+    { id: 'getmore', name: 'Get more', icon: 'getmore',
       intro: 'Themes and widgets made for RWall. RWall always asks before it adds anything.',
       groups: [{ custom: 'getmore' }] },
 
-    { id: 'effects', name: 'Effects', icon: 'effects', sect: 'Look',
+    { id: 'effects', name: 'Effects', icon: 'effects',
       intro: 'The base look: start from a preset, then adjust. With live weather on, each weather’s own look goes on top of this.',
       groups: [
         { title: 'Base look', items: [
@@ -116,7 +117,7 @@ export function pages(snap, ui) {
         ...effectsGroups(snap.base_fx),
       ]},
 
-    { id: 'light', name: 'Light & colour', icon: 'light', sect: 'Look',
+    { id: 'light', name: 'Light & colour', icon: 'light',
       intro: 'A colour grade that follows the time of day: blue hour, sunrise, golden hour, sunset. Clouds and rain change it too.',
       groups: [
         { title: 'Overall', items: [
@@ -135,7 +136,7 @@ export function pages(snap, ui) {
           ]},
       ]},
 
-    { id: 'weather', name: 'Weather', icon: 'weather', sect: 'Weather',
+    { id: 'weather', name: 'Weather', icon: 'weather',
       intro: 'rwall follows the real weather. It reads the nearest airport’s report first and uses the Open-Meteo forecast when there is none. Free, no account.',
       groups: [
         { custom: 'live' },
@@ -159,7 +160,7 @@ export function pages(snap, ui) {
         }))},
       ]},
 
-    { id: 'looks', name: 'Weather looks', icon: 'looks', sect: 'Weather',
+    { id: 'looks', name: 'Weather looks', icon: 'looks',
       intro: 'What each kind of weather looks like: particles and effects, on top of the Effects page.',
       groups: [
         { tabs: 'look', custom: 'lookPreview', title: 'Look for', tabsList: looks.map((l) => ({ id: l.key, name: l.label, icon: l.key.startsWith('clear') ? 'clear' : l.key })), current: look.key,
@@ -181,7 +182,7 @@ export function pages(snap, ui) {
           ]},
       ]},
 
-    { id: 'bad', name: 'Bad weather', icon: 'bad', sect: 'Weather',
+    { id: 'bad', name: 'Bad weather', icon: 'bad',
       intro: 'Shadows and Highlights for grey days, like in a photo editor. Overcast pulls the bright areas down and leaves the shade alone, so lit windows still glow.',
       groups: [
         { tabs: 'tone', title: 'Tone for', tabsList: snap.tones.map((t) => ({ id: t.cond, name: nice(t.cond), icon: t.cond })), current: tone.cond,
@@ -194,7 +195,7 @@ export function pages(snap, ui) {
           ]},
       ]},
 
-    { id: 'sound', name: 'Sound', icon: 'sound', sect: 'Weather',
+    { id: 'sound', name: 'Sound', icon: 'sound',
       intro: 'Real recordings that follow the weather and the time of day: rain, wind, thunder after each lightning flash, birds at dawn and by day, crickets, a gecko and an owl at night. Try them with Weather shown on the Wallpaper page.',
       groups: [
         { title: 'Sound', items: [
@@ -211,7 +212,7 @@ export function pages(snap, ui) {
         ]},
       ]},
 
-    { id: 'widget', name: 'Weather widget', icon: 'widget', sect: 'On screen',
+    { id: 'widget', name: 'Weather widget', icon: 'widget',
       intro: 'A panel on the desktop with the weather, the day timeline and the weather chips. Click it to try other looks.',
       groups: [
         { title: 'Widget', items: [
@@ -224,7 +225,7 @@ export function pages(snap, ui) {
         ]},
       ]},
 
-    { id: 'piano', name: 'Piano', icon: 'piano', sect: 'On screen',
+    { id: 'piano', name: 'Piano', icon: 'piano',
       intro: 'The keyboard at the bottom of the screen (Ctrl+Alt+P), with real recorded notes.',
       groups: [
         { title: 'Piano', items: [
@@ -245,7 +246,7 @@ export function pages(snap, ui) {
         ]},
       ]},
 
-    { id: 'widgets', name: 'Widgets', icon: 'widgets', sect: 'On screen',
+    { id: 'widgets', name: 'Your widgets', icon: 'widgets',
       intro: 'Small programs on the desktop, from the widgets folder next to rwall. Drag one to move it (if it lets you). Making your own: see README.md in the widgets folder.',
       groups: [
         { title: 'Add widgets', custom: 'widgetImport', items: [],
@@ -267,7 +268,7 @@ export function pages(snap, ui) {
       ],
     },
 
-    { id: 'perf', name: 'Performance', icon: 'perf', sect: 'General',
+    { id: 'perf', name: 'Performance', icon: 'perf',
       intro: 'How hard the wallpaper works. The frame rate matters most; the switches below save more. Settings costs nothing while this window is closed.',
       groups: [
         { title: 'Drawing', custom: 'meter', items: [
@@ -282,7 +283,7 @@ export function pages(snap, ui) {
         ]},
       ]},
 
-    { id: 'updates', name: 'Updates', icon: 'updates', sect: 'General',
+    { id: 'updates', name: 'Updates', icon: 'updates',
       intro: 'RWall tells you when a new version is out. Updating keeps your settings and pictures.',
       groups: [
         { custom: 'updates' },
@@ -292,11 +293,21 @@ export function pages(snap, ui) {
         ]},
       ]},
 
-    { id: 'whatsnew', name: 'What’s new', icon: 'whatsnew', sect: 'General',
+    { id: 'whatsnew', name: 'What’s new', icon: 'whatsnew',
       intro: 'What changed in the version you have, and a few things to try.',
       groups: [{ custom: 'whatsnew' }] },
   ];
 }
 
-export const SECTS = ['General', 'Look', 'Weather', 'On screen'];
+// The menu: 7 items. A page with brothers shows them as tabs at the top (Look → Effects, Light & colour, Weather looks).
+// Page ids stay the same, so links like `--settings weather` and app.page = 'getmore' keep working.
+export const MENU = [
+  { id: 'home', name: 'Home', icon: 'home', pages: ['wallpaper'] },
+  { id: 'pictures', name: 'Pictures', icon: 'pictures', pages: ['pictures'] },
+  { id: 'look', name: 'Look', icon: 'effects', pages: ['effects', 'light', 'looks'] },
+  { id: 'weather', name: 'Weather', icon: 'weather', pages: ['weather', 'bad', 'sound'] },
+  { id: 'widgets', name: 'Widgets', icon: 'widgets', pages: ['widgets', 'widget', 'piano'] },
+  { id: 'getmore', name: 'Get more', icon: 'getmore', pages: ['getmore'] },
+  { id: 'about', name: 'About', icon: 'about', pages: ['updates', 'whatsnew', 'perf'] },
+];
 export const itemId = (it) => it.id || it.path.join('.');
