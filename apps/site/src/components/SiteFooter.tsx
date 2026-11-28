@@ -21,11 +21,13 @@ export function SiteFooter() {
           <Link to="/widgets">Widgets</Link>
           <Link to="/roadmap">Roadmap</Link>
           <SectionLink to="/origin" id="sources">Sources &amp; credits</SectionLink>
+          <Link to="/privacy">Privacy</Link>
         </nav>
       </div>
       <p className="wrap footer-note">
         This site counts anonymous visits, theme views and downloads. No cookies, no personal data, and nothing
-        is counted when your browser asks not to be tracked.
+        is counted when your browser asks not to be tracked.{' '}
+        <Link to="/privacy">How we count, and what RWall connects to</Link>.
       </p>
     </footer>
   )

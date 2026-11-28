@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as OriginRouteImport } from './routes/origin'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RoadmapRouteImport } from './routes/roadmap'
 import { Route as ThemesRouteImport } from './routes/themes'
 import { Route as WidgetsRouteImport } from './routes/widgets'
@@ -33,6 +34,11 @@ const FeaturesRoute = FeaturesRouteImport.update({
 const OriginRoute = OriginRouteImport.update({
   id: '/origin',
   path: '/origin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RoadmapRoute = RoadmapRouteImport.update({
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/features': typeof FeaturesRoute
   '/origin': typeof OriginRoute
+  '/privacy': typeof PrivacyRoute
   '/roadmap': typeof RoadmapRoute
   '/themes': typeof ThemesRoute
   '/widgets': typeof WidgetsRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/features': typeof FeaturesRoute
   '/origin': typeof OriginRoute
+  '/privacy': typeof PrivacyRoute
   '/roadmap': typeof RoadmapRoute
   '/themes': typeof ThemesRoute
   '/widgets': typeof WidgetsRoute
@@ -100,6 +108,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/features': typeof FeaturesRoute
   '/origin': typeof OriginRoute
+  '/privacy': typeof PrivacyRoute
   '/roadmap': typeof RoadmapRoute
   '/themes': typeof ThemesRoute
   '/widgets': typeof WidgetsRoute
@@ -114,6 +123,7 @@ export interface FileRouteTypes {
     | '/'
     | '/features'
     | '/origin'
+    | '/privacy'
     | '/roadmap'
     | '/themes'
     | '/widgets'
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/'
     | '/features'
     | '/origin'
+    | '/privacy'
     | '/roadmap'
     | '/themes'
     | '/widgets'
@@ -138,6 +149,7 @@ export interface FileRouteTypes {
     | '/'
     | '/features'
     | '/origin'
+    | '/privacy'
     | '/roadmap'
     | '/themes'
     | '/widgets'
@@ -151,6 +163,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   FeaturesRoute: typeof FeaturesRoute
   OriginRoute: typeof OriginRoute
+  PrivacyRoute: typeof PrivacyRoute
   RoadmapRoute: typeof RoadmapRoute
   ThemesRoute: typeof ThemesRoute
   WidgetsRoute: typeof WidgetsRoute
@@ -181,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/origin'
       fullPath: '/origin'
       preLoaderRoute: typeof OriginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/roadmap': {
@@ -239,6 +259,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   FeaturesRoute: FeaturesRoute,
   OriginRoute: OriginRoute,
+  PrivacyRoute: PrivacyRoute,
   RoadmapRoute: RoadmapRoute,
   ThemesRoute: ThemesRoute,
   WidgetsRoute: WidgetsRoute,
