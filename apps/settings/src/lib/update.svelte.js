@@ -14,6 +14,8 @@ export const upd = $state({
   error: '',
   // started from the Windows notification (--update-now)
   fromToast: false,
+  // the version whose popup was closed with "Not now" (this window only; Later and Skip are saved)
+  notNow: "",
 });
 
 let listening = false;
@@ -94,6 +96,11 @@ export async function install() {
 
 export async function cancel() {
   try { await call('update_cancel'); } catch {}
+}
+
+/** Close the "RWall Y is out" popup until Settings is opened again. */
+export function notNow() {
+  upd.notNow = upd.st?.latest?.version || "";
 }
 
 export function closeInstall() {

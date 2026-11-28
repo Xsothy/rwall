@@ -781,5 +781,9 @@ a.plain:hover { color: var(--sun-text); }
 
 /* "Add to RWall" next to a download button, with its one-line note */
 .try-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+/* the buttons share one row, the file name goes under them (same as .theme-actions) */
+.try-add .download { display: contents; }
+.try-add .btn { order: 1; }
+.try-add .download-meta { order: 2; flex-basis: 100%; }
 .add-note { margin: 6px 0 0; }
 .try-foot .add-note { margin: 6px 0 0; }
