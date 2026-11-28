@@ -40,6 +40,29 @@ const connections = [
   ['A widget\'s own address', 'Only if you add a widget that shows live data: the one https address that widget names.', 'A key, if you typed one in that widget\'s settings, sent only to that address.', 'Don\'t add the widget, or switch it off'],
 ] as const
 
+/** How long each thing is kept. */
+const kept = [
+  ['The anonymous counts', 'Kept to compare over time. They can\'t point to any person.'],
+  ['The server\'s technical log', '14 days, then deleted automatically.'],
+  ['The app\'s daily update check', 'Not stored at all.'],
+  ['Your settings, pictures and added themes', 'On your PC only, until you delete them. Uninstalling keeps your settings, so a reinstall remembers them.'],
+] as const
+
+/** The numbered sections, for the "On this page" list. */
+const SECTIONS = [
+  ['website', '1. This website'],
+  ['numbers', '2. Public numbers'],
+  ['cookies', '3. Cookies'],
+  ['app', '4. The RWall app'],
+  ['sharing', '5. Who we share with'],
+  ['keep', '6. How long we keep it'],
+  ['rights', '7. Your choices'],
+  ['children', '8. Children'],
+  ['safe', '9. Why RWall is safe to install'],
+  ['changes', '10. Changes to this page'],
+  ['contact', '11. Questions'],
+] as const
+
 function Privacy() {
   return (
     <div className="wrap page narrow privacy-page">
@@ -77,12 +100,26 @@ function Privacy() {
           <li>
             <b>Every update is checked</b> before RWall installs it, so a fake or changed file is refused.
           </li>
+          <li>
+            <b>Every theme and widget is approved by a person</b> before it's listed.
+          </li>
         </ul>
       </section>
 
+      <nav className="toc" aria-label="On this page">
+        <p className="toc-title">On this page</p>
+        <ol>
+          {SECTIONS.map(([id, title]) => (
+            <li key={id}>
+              <a href={`#${id}`}>{title}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
       <section className="prose" aria-labelledby="website">
-        <Heading level={2} id="website">
-          This website
+        <Heading level={2} id="website" label="This website">
+          1. This website
         </Heading>
         <h3>What we count</h3>
         <p>When you open a page, look at a theme or download something, the site sends one small note to our own server. This is all it holds:</p>
@@ -128,8 +165,8 @@ function Privacy() {
       </section>
 
       <section className="prose" aria-labelledby="numbers">
-        <Heading level={2} id="numbers">
-          Public numbers
+        <Heading level={2} id="numbers" label="Public numbers">
+          2. Public numbers
         </Heading>
         <p>
           We use the counts to decide what to make next: which themes to add, which pages to improve. Once there are
@@ -138,9 +175,24 @@ function Privacy() {
         </p>
       </section>
 
+      <section className="prose" aria-labelledby="cookies">
+        <Heading level={2} id="cookies" label="Cookies">
+          3. Cookies
+        </Heading>
+        <p>This site uses no cookies. Your browser keeps only two small things for it, and they never leave your browser:</p>
+        <ul>
+          <li>
+            <b>Your light or dark choice</b>, if you picked one, so the site remembers it. Pick Auto again and it's gone.
+          </li>
+          <li>
+            <b>The random visit number</b> from section 1. It's forgotten as soon as you close the tab.
+          </li>
+        </ul>
+      </section>
+
       <section className="prose" aria-labelledby="app">
-        <Heading level={2} id="app">
-          The RWall app
+        <Heading level={2} id="app" label="The RWall app">
+          4. The RWall app
         </Heading>
         <p>
           RWall doesn't count anything about how you use it, and doesn't send your settings, your pictures or anything
@@ -177,9 +229,89 @@ function Privacy() {
         </p>
       </section>
 
+      <section className="prose" aria-labelledby="sharing">
+        <Heading level={2} id="sharing" label="Who we share with">
+          5. Who we share with
+        </Heading>
+        <p>
+          Nobody. We don't sell, rent or hand over the counts or anything else. Only two services help us run things,
+          and they only do their job:
+        </p>
+        <ul>
+          <li>
+            <b>Cloudflare</b> delivers this website and the downloads quickly, and tells our counter which country a
+            visit comes from.
+          </li>
+          <li>
+            <b>Our own server</b>, rented from a hosting company, runs the website and stores the counts.
+          </li>
+        </ul>
+        <p>The outside services the app talks to (weather, time) are listed in section 4.</p>
+      </section>
+
+      <section className="prose" aria-labelledby="keep">
+        <Heading level={2} id="keep" label="How long we keep it">
+          6. How long we keep it
+        </Heading>
+        <div className="table-wrap">
+          <table className="cards">
+            <thead>
+              <tr>
+                <th>What</th>
+                <th>How long</th>
+              </tr>
+            </thead>
+            <tbody>
+              {kept.map(([what, long]) => (
+                <tr key={what}>
+                  <td data-label="What">{what}</td>
+                  <td data-label="How long">{long}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="prose" aria-labelledby="rights">
+        <Heading level={2} id="rights" label="Your choices">
+          7. Your choices
+        </Heading>
+        <p>
+          The counts don't know who you are, so there is no file about you that we could show you or delete. Instead,
+          you choose what happens:
+        </p>
+        <ul>
+          <li>
+            <b>Don't be counted:</b> switch on Do Not Track or Global Privacy Control in your browser (section 1).
+          </li>
+          <li>
+            <b>Keep the app offline:</b> switch off any connection in its table (section 4). The wallpaper keeps
+            running.
+          </li>
+          <li>
+            <b>Remove everything from your PC:</b> uninstall RWall, then delete the folder{' '}
+            <code>%LOCALAPPDATA%\Programs\rwall</code>.
+          </li>
+          <li>
+            <b>Ask us anything</b> about your privacy (section 11).
+          </li>
+        </ul>
+      </section>
+
+      <section className="prose" aria-labelledby="children">
+        <Heading level={2} id="children" label="Children">
+          8. Children
+        </Heading>
+        <p>
+          RWall is fine for all ages. We don't collect personal information from anyone, children included, and there
+          are no accounts to sign up for.
+        </p>
+      </section>
+
       <section className="prose" aria-labelledby="safe">
-        <Heading level={2} id="safe">
-          Why RWall is safe to install
+        <Heading level={2} id="safe" label="Why RWall is safe to install">
+          9. Why RWall is safe to install
         </Heading>
         <ul className="safe-list">
           <li>
@@ -192,6 +324,11 @@ function Privacy() {
             until you press the button yourself.
           </li>
           <li>
+            <b>A person approves every theme and widget.</b> Nothing appears in the list on this website or in
+            RWall's Get more page until the RWall team has looked at it and said yes. Nobody can add one to the list
+            by themselves.
+          </li>
+          <li>
             <b>Themes and widgets are checked too.</b> Before adding one, RWall makes sure it is exactly the file
             listed on this website, nothing more and nothing different.
           </li>
@@ -201,7 +338,7 @@ function Privacy() {
           </li>
           <li>
             <b>Easy to remove.</b> Open Windows Settings → Apps, find RWall and click Uninstall. Your normal
-            wallpaper comes back.
+            wallpaper comes back. Your settings are kept in case you come back (section 7 says how to delete them).
           </li>
         </ul>
         <details className="tech-details">
@@ -225,16 +362,26 @@ function Privacy() {
         </details>
       </section>
 
+      <section className="prose" aria-labelledby="changes">
+        <Heading level={2} id="changes" label="Changes to this page">
+          10. Changes to this page
+        </Heading>
+        <p>
+          If we ever start collecting something new, this page changes first, with a new date at the top, and the
+          release notes say so.
+        </p>
+      </section>
+
       <section className="prose" aria-labelledby="contact">
-        <Heading level={2} id="contact">
-          Questions or changes
+        <Heading level={2} id="contact" label="Questions">
+          11. Questions
         </Heading>
         <p>
           Ask anything on Telegram:{' '}
           <a href={TELEGRAM.url} rel="noopener">
             {TELEGRAM.handle}
           </a>
-          . If what we collect ever changes, this page changes first, with a new date at the top.
+          .
         </p>
       </section>
     </div>
