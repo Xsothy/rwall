@@ -7,6 +7,7 @@ import { ThemeToggle } from './ThemeToggle'
 
 /** The main links, in the header row. */
 const MAIN = [
+  { to: '/', label: 'Home' },
   { to: '/themes', label: 'Themes' },
   { to: '/widgets', label: 'Widgets' },
   { to: '/features', label: 'Features' },
@@ -91,7 +92,7 @@ export function SiteHeader() {
           <ul>
             {MAIN.map((p) => (
               <li key={p.to}>
-                <Link to={p.to} activeProps={{ 'aria-current': 'page' }} activeOptions={{ exact: false }}>
+                <Link to={p.to} activeProps={{ 'aria-current': 'page' }} activeOptions={{ exact: p.to === '/' }}>
                   {p.label}
                 </Link>
               </li>
