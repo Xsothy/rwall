@@ -24,6 +24,14 @@ export function UnsignedHelp({ file, sha256 }: { file: string; sha256?: string }
           <b>"Windows protected your PC":</b> click <b>More info</b> → <b>Run anyway</b>.
         </li>
       </ol>
+      <p>
+        Coming soon: RWall's Windows releases will be signed for free by{' '}
+        <a href="https://signpath.org" rel="noopener">
+          SignPath Foundation
+        </a>{' '}
+        (<a href={`${REPO}/blob/main/CODE_SIGNING_POLICY.md`} rel="noopener">code signing policy</a>), and this warning
+        will fade.
+      </p>
       {version ? (
         <p>
           Or get the same file from{' '}

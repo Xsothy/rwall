@@ -54,6 +54,14 @@ wallpaper, and `--quit` stops whichever one is running.
 
 Deploying the site, the theme packs on R2 and the stats service: see `apps/site/README.md`.
 
+## Download
+
+Get the Windows installer from [rwall.lorsothy.app](https://rwall.lorsothy.app) or
+[GitHub Releases](https://github.com/Xsothy/rwall/releases). Windows releases use free code
+signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org): see the [code signing policy](CODE_SIGNING_POLICY.md).
+Until the first signed release, Windows may warn about the installer.
+
 ## Licence
 
 RWall is open source. You may use it under any one of these licences, whichever suits you:
