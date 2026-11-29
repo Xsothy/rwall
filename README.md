@@ -56,7 +56,9 @@ Deploying the site, the theme packs on R2 and the stats service: see `apps/site/
 
 ## Licence
 
-RWall is open source under the [MIT licence](LICENSE). Material by other people keeps its own
+RWall is open source. You may use it under any one of these licences, whichever suits you:
+the [MIT licence](LICENSE-MIT), the [Apache License 2.0](LICENSE-APACHE) or the
+[GNU GPL 3.0](LICENSE-GPL) (SPDX: `MIT OR Apache-2.0 OR GPL-3.0-only`). Material by other people keeps its own
 terms: the built-in sounds are public domain or CC0 (`crates/desktop/sounds/SOURCES.md`), the
 Salamander Grand Piano recordings that the installer build downloads are CC BY 3.0, the fonts
 are under the SIL Open Font License, and the site's Sources & credits list the rest.
