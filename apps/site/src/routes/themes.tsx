@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { CodeBlock } from '../components/CodeBlock'
 import { Heading } from '../components/Heading'
 import { Inline } from '../components/Inline'
+import { MakeTheme } from '../components/MakeTheme'
 import { Markdown } from '../components/Markdown'
 import { ThemeCard } from '../components/ThemeCard'
 import { installSections } from '../content/install'
@@ -66,22 +67,7 @@ function Themes() {
         <p className="empty">Themes are on their way.</p>
       )}
 
-      <section className="card idea-card" aria-labelledby="idea-h">
-        <div>
-          <h2 id="idea-h">Have a theme idea?</h2>
-          <p>
-            Share a scene you'd love to see alive, show your own packs, or ask for help painting a mask. Send it to me on
-            Telegram: <b>{TELEGRAM.handle}</b>
-          </p>
-        </div>
-        <a className="btn primary" href={TELEGRAM.url} target="_blank" rel="noopener noreferrer">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M21 4 3 11l6 2 2 6 3-4 5 4 2-15zM9 13l9-6" />
-          </svg>
-          Chat to me
-          <span className="sr-only"> on Telegram (opens in a new tab)</span>
-        </a>
-      </section>
+      <MakeTheme telegram={TELEGRAM} />
 
       {attach ? (
         <section id="attach" aria-labelledby="attach-h">

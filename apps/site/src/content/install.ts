@@ -42,7 +42,7 @@ export const installSections: InstallSection[] = [
     id: 'theme',
     title: 'Attach a theme',
     intro:
-      'RWall does not import theme packs yet: a one-click import inside RWall is planned, not built. Today you add a pack as a scene in rwall Settings.',
+      'Since RWall 0.9.0 the quickest way is Add to RWall on a theme card above, or Get more in rwall Settings. On an older RWall, or to add a pack by hand, add it as a scene in rwall Settings:',
     steps: [
       {
         title: 'Unzip the pack',
