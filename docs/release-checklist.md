@@ -9,8 +9,9 @@ root (`Workspace\rwall`), in a terminal where `node` and `cargo` work.
 
 1. **Make the signing key.** Follow `docs/signing-key-setup.md`. Without it you can't sign
    `latest.json`, and the site build refuses to ship it unsigned.
-2. **Get the code-signing certificate** and set `RWALL_SIGN_THUMBPRINT`: `docs/code-signing.md`.
-   Without it Windows warns everyone who downloads the installer, and `prepare` refuses it.
+2. **Set up code signing**: SignPath (free, in GitHub Actions) or your own certificate, see
+   `docs/code-signing.md`. Without it Windows warns everyone who downloads the installer, and
+   `prepare` refuses it.
 3. **Add the nginx block on the server** before the first 0.8.0 goes out. In the
    `rwall.lorsothy.app` server block:
 
@@ -50,22 +51,45 @@ Leave `sizeBytes` and `sha256` alone: the next step fills them.
 
 Run `node scripts\version.mjs` (no version) any time to check that every file agrees.
 
-### 2. Build, measure, sign
+### 2. Build and sign the installer
+
+**With SignPath (GitHub Actions):** commit the version change, then tag and push:
+
+```bat
+git push origin main
+git tag vx.y.z
+git push origin vx.y.z
+```
+
+GitHub → Actions → **Release (Windows)** runs. Approve its two signing requests on
+[app.signpath.io](https://app.signpath.io) (the exes, then the installer). When it is green,
+there is a draft release `vx.y.z` with the signed installer. Download it into `installer\output`:
+
+```bat
+gh release download vx.y.z --repo Xsothy/rwall --pattern "rwall-setup-*" --dir installer\output --clobber
+```
+
+**With your own certificate (this PC):** open SimplySign Desktop and log in with a code from the
+phone app (with SSL.com: make sure eSigner CKA is signed in), then:
 
 ```bat
 installer\build-setup.cmd
+```
+
+It checks the versions, builds both exes, signs them, and makes
+`installer\output\rwall-setup-x.y.z.exe` (signed, uninstaller too). It must end with "Done,
+signed". It refuses to build while a copy from `target\release` is running (your installed RWall
+is left alone).
+
+### 3. Measure, sign the update file
+
+```bat
 node scripts\release.mjs prepare
 node scripts\release.mjs manifest
 node scripts\release.mjs sign --key <path to your private key>
 node scripts\release.mjs verify
 ```
 
-- Before `build-setup.cmd` with Certum: open SimplySign Desktop and log in with a code from the
-  phone app (with SSL.com: make sure eSigner CKA is signed in).
-- `build-setup.cmd` checks the versions, builds both exes, signs them, and makes
-  `installer\output\rwall-setup-x.y.z.exe` (signed, uninstaller too). It must end with
-  "Done, signed". It refuses to build while a copy from `target\release` is running (your
-  installed RWall is left alone).
 - `prepare` refuses an installer without a valid, timestamped signature. It writes the
   installer's size and sha256 into the `x.y.z` entry of `releases.ts`, and
   `installer\output\rwall-setup-x.y.z.exe.sha256`.
@@ -77,9 +101,10 @@ node scripts\release.mjs verify
 - `verify` checks the signature, and that the installer in `installer\output` matches it.
 
 If you change `releases.ts` after this (even a typo), run `manifest`, `sign` and `verify` again.
-If you rebuild the installer, run all of step 2 again.
+If you rebuild the installer, run steps 2 and 3 again (on GitHub: delete the draft release and
+the tag, then tag again).
 
-### 3. Upload the installer to R2
+### 4. Upload the installer to R2
 
 Upload `installer\output\rwall-setup-x.y.z.exe` and its checksum as **new** files:
 
@@ -98,7 +123,7 @@ rwall/installers/rwall-setup-x.y.z.exe.sha256
 
   It must equal the `sha256` in `apps\site\public\update\latest.json`.
 
-### 4. Build and deploy the site
+### 5. Build and deploy the site
 
 ```bat
 npm --prefix apps\site run build
@@ -110,18 +135,21 @@ or newer can offer the update (within a day, and 5 minutes of cache).
 
 The site build checks the update file first. It stops if `latest.json` is unsigned or its
 signature is wrong. It only warns if `releases.ts` changed since signing: if you see that
-warning, go back to step 2.
+warning, go back to step 3.
 
 After the deploy, check that `https://rwall.lorsothy.app/update/latest.json` shows `x.y.z`.
 
-### 5. Submit the installer to Microsoft
+With SignPath: publish the draft release on GitHub (`gh release edit vx.y.z --repo Xsothy/rwall
+--draft=false`), and commit and push the `releases.ts` and `latest.json` changes from step 3.
+
+### 6. Submit the installer to Microsoft
 
 Upload the new signed `rwall-setup-x.y.z.exe` at
 [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/en-us/wdsi/filesubmission) as a
 software developer (how: `docs/code-signing.md`, "Building reputation"). This helps SmartScreen
 learn the new file sooner.
 
-### 6. Tell people
+### 7. Tell people
 
 Post on Telegram. People on 0.7.0 or older don't get the update in the app: the post and the
 website are how they hear about it.
@@ -163,8 +191,8 @@ Never test on your own PC: the installer stops and restarts the running wallpape
 
 **The in-app update** (needs a version on the site that is newer than the one on the spare PC):
 
-1. On the spare PC, install the older version (0.8.0 or newer), then deploy the new one (steps 3
-   and 4 above), before posting on Telegram.
+1. On the spare PC, install the older version (0.8.0 or newer), then deploy the new one (steps 4
+   and 5 above), before posting on Telegram.
 2. Open rwall Settings → Updates → **Check now**. It should show the new version and its first
    changelog lines. Click **Update to x.y.z** (or **Update now** in the banner): it downloads, installs, restarts the wallpaper and opens the
    What's new page with your kickstart tips.
