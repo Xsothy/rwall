@@ -855,3 +855,11 @@ a.plain:hover { color: var(--sun-text); }
 .try-add .download-meta { order: 2; flex-basis: 100%; }
 .add-note { margin: 6px 0 0; }
 .try-foot .add-note { margin: 6px 0 0; }
+
+/* "Browser or Windows says it's unsafe?" under an installer download */
+.unsigned-help { max-width: 560px; }
+.unsigned-help p, .unsigned-help ol { margin: 6px 0; }
+.unsigned-help ol { padding-left: 20px; }
+.unsigned-help li { margin: 4px 0; }
+.unsigned-help .hash { display: block; margin-top: 4px; font-size: 11.5px; overflow-wrap: anywhere; }
+.hero-cta .unsigned-help { margin-top: 10px; }

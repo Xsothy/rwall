@@ -132,7 +132,7 @@ function ReleasePage() {
           {latest ? <span className="chip latest-chip">latest</span> : null}
         </p>
         <div className="big-download">
-          <DownloadButton file={r.file} sizeBytes={r.sizeBytes} label={`Download RWall ${r.version}`} />
+          <DownloadButton file={r.file} sizeBytes={r.sizeBytes} sha256={r.sha256} label={`Download RWall ${r.version}`} />
         </div>
       </header>
 

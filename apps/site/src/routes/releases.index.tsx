@@ -46,7 +46,7 @@ function Releases() {
                       {i === 0 ? <span className="chip latest-chip">latest</span> : null}
                     </p>
                   </div>
-                  <DownloadButton file={r.file} sizeBytes={r.sizeBytes} label={`Download ${r.version}`} />
+                  <DownloadButton file={r.file} sizeBytes={r.sizeBytes} help={false} label={`Download ${r.version}`} />
                 </header>
                 {preview.length ? (
                   <ul className="preview">

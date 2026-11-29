@@ -21,6 +21,7 @@ export const installSections: InstallSection[] = [
         title: 'Run the installer',
         body: [
           'Download the latest `rwall-setup-<version>.exe` (the button above, or any version on the releases page) and run it.',
+          'The installer is not code-signed yet, so your browser or Windows may warn you. In the browser, choose **Keep**; on "Windows protected your PC", click **More info** → **Run anyway**.',
           'It installs for your user only, with no admin rights, into `%LOCALAPPDATA%\\Programs\\rwall`, together with the piano recordings and sheets.',
           'It can also start the wallpaper with Windows (the installer offers "Start the wallpaper with Windows"; the same switch is **Start with Windows** in Settings → Wallpaper).',
         ],

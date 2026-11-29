@@ -124,7 +124,7 @@ function Home() {
             </div>
             {latest ? (
               <div className="hero-cta">
-                <DownloadButton file={latest.file} sizeBytes={latest.sizeBytes} label={`Download RWall ${latest.version}`} />
+                <DownloadButton file={latest.file} sizeBytes={latest.sizeBytes} sha256={latest.sha256} label={`Download RWall ${latest.version}`} />
               </div>
             ) : null}
           </div>
@@ -286,7 +286,7 @@ function Home() {
               </li>
             </ol>
             {latest ? (
-              <DownloadButton file={latest.file} sizeBytes={latest.sizeBytes} label={`Download ${latest.version}`} />
+              <DownloadButton file={latest.file} sizeBytes={latest.sizeBytes} sha256={latest.sha256} label={`Download ${latest.version}`} />
             ) : null}
             <div className="attach-box">
               <h3>Attach a theme</h3>
