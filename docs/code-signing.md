@@ -17,7 +17,7 @@ for the in-app updater. You need both.
 | Route | Fits rwall? | Cost / year |
 |---|---|---|
 | Azure Artifact Signing (ex Trusted Signing) | **No.** Individuals must be in the US or Canada ([quickstart](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart)) | ~$10/month |
-| Certum Open Source Code Signing | **No.** Only for open-source projects; rwall has no licence or public repo | €49 |
+| Certum Open Source Code Signing | **Yes, since rwall became open source** (MIT, public repo on GitHub). Individuals only; the publisher shows as "Open Source Developer, <name>" | from €49 |
 | **Certum Standard Code Signing in the Cloud** (recommended) | Yes: natural persons, identity by documents or online check | from €209 gross |
 | SSL.com IV Code Signing + eSigner | Yes: individual, government ID | $129 + eSigner from $180/year (240 signatures) |
 

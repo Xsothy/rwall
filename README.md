@@ -53,3 +53,10 @@ Never run a test build of `rwall.exe` without `--settings`: starting it replaces
 wallpaper, and `--quit` stops whichever one is running.
 
 Deploying the site, the theme packs on R2 and the stats service: see `apps/site/README.md`.
+
+## Licence
+
+RWall is open source under the [MIT licence](LICENSE). Material by other people keeps its own
+terms: the built-in sounds are public domain or CC0 (`crates/desktop/sounds/SOURCES.md`), the
+Salamander Grand Piano recordings that the installer build downloads are CC BY 3.0, the fonts
+are under the SIL Open Font License, and the site's Sources & credits list the rest.
