@@ -3,7 +3,7 @@
 // Order of use: docs/release-checklist.md.
 //
 //   node scripts/release.mjs keygen --out <file>     make the signing key (once, ever)
-//   node scripts/release.mjs prepare                 size + sha256 of the built installer → releases.ts
+//   node scripts/release.mjs prepare                 check it's code-signed; size + sha256 → releases.ts and .sha256
 //   node scripts/release.mjs manifest                write latest.json from releases.ts
 //   node scripts/release.mjs sign --key <file>       sign latest.json (asks for the passphrase)
 //   node scripts/release.mjs verify                  check latest.json.sig and that it matches releases.ts
@@ -12,6 +12,7 @@
 // The private key is passphrase-encrypted PKCS#8. It must never be inside a git folder: keygen
 // and sign refuse that. Public key: crates/update/keys/rwall-update.pub (built into RWall).
 
+import { execFileSync } from 'node:child_process'
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -123,13 +124,38 @@ async function keygen() {
 
 // ------------------------------------------------------------------ prepare
 
+// The installer must carry a valid Authenticode signature with a timestamp (docs/code-signing.md),
+// or SmartScreen warns everyone who downloads it. Windows itself checks it, through PowerShell.
+function checkCodeSigned(path) {
+  const script =
+    '$s = Get-AuthenticodeSignature -LiteralPath $env:RWALL_CHECK_FILE; ' +
+    '"$($s.Status)|$($s.SignerCertificate.Subject)|$([bool]$s.TimeStamperCertificate)"'
+  let out
+  try {
+    out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      env: { ...process.env, RWALL_CHECK_FILE: path },
+      encoding: 'utf8',
+    }).trim()
+  } catch (e) {
+    fail(`could not check the installer's signature: ${e.message}`)
+  }
+  const [status, subject, stamped] = out.split('|')
+  if (status !== 'Valid') fail(`${path} has no valid code signature (status: ${status}${subject ? `, signer: ${subject}` : ''}). Set RWALL_SIGN_THUMBPRINT and build again: docs\\code-signing.md`)
+  if (stamped !== 'True') fail(`${path} is signed but has no timestamp: it would stop verifying when the certificate expires`)
+  console.log(`✓ Signed by ${subject}, timestamped`)
+}
+
 function prepare() {
   const v = workspaceVersion()
   const file = `rwall-setup-${v}.exe`
   const path = join(root, 'installer', 'output', file)
   if (!existsSync(path)) fail(`${path} not found. Build it first: installer\\build-setup.cmd`)
+  checkCodeSigned(path)
   const size = statSync(path).size
   const sha = createHash('sha256').update(readFileSync(path)).digest('hex')
+  // Upload this next to the installer: `sha256sum -c` and Get-FileHash users can check against it.
+  writeFileSync(`${path}.sha256`, `${sha}  ${file}\n`)
+  console.log(`✓ Wrote ${file}.sha256`)
   let text = readFileSync(RELEASES, 'utf8')
   const start = text.indexOf(`version: '${v}'`)
   if (start < 0) fail(`releases.ts has no ${v} entry (node scripts/version.mjs ${v} adds one)`)

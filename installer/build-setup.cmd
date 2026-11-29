@@ -37,9 +37,23 @@ if not exist "%ISCC%" (
   echo Inno Setup 6 not found. Install it: winget install JRSoftware.InnoSetup
   goto :fail
 )
+rem Code signing (docs\code-signing.md): with RWALL_SIGN_THUMBPRINT set, both exes are signed
+rem here, and Inno Setup signs the installer and its uninstaller. Without it the build is
+rem unsigned, fine for testing; release.mjs prepare refuses an unsigned installer.
+if "%RWALL_SIGN_THUMBPRINT%"=="" goto :unsigned
+echo Signing rwall.exe and rwall-settings.exe...
+call installer\sign-file.cmd "target\release\rwall.exe" || goto :fail
+call installer\sign-file.cmd "target\release\rwall-settings.exe" || goto :fail
+"%ISCC%" /DSIGN "/Srwallsign=$q%CD%\installer\sign-file.cmd$q $f" installer\rwall.iss || goto :fail
+echo.
+echo Done, signed: installer\output
+exit /b 0
+
+:unsigned
 "%ISCC%" installer\rwall.iss || goto :fail
 echo.
 echo Done: installer\output
+echo WARNING: UNSIGNED build (RWALL_SIGN_THUMBPRINT not set). Do not release it.
 exit /b 0
 
 rem Fails when the exe is running: a running exe can't be opened for writing.

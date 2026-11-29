@@ -42,6 +42,12 @@ WizardStyle=modern
 UninstallDisplayName={#AppName} (living wallpaper)
 UninstallDisplayIcon={app}\rwall.exe
 CloseApplications=no
+#ifdef SIGN
+; build-setup.cmd passes /DSIGN and /Srwallsign=... (installer\sign-file.cmd) when
+; RWALL_SIGN_THUMBPRINT is set: the installer and the uninstaller get signed and timestamped.
+SignTool=rwallsign
+SignedUninstaller=yes
+#endif
 
 [Tasks]
 Name: "startup"; Description: "Start the wallpaper with Windows"; GroupDescription: "Options:"; Check: FreshInstall
