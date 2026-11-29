@@ -377,3 +377,126 @@ pub fn installed_version(cfg_dir: &Path, id: &str) -> Option<String> {
     let t: TomlFile = toml::from_str(&text).ok()?;
     t.theme?.version
 }
+
+// ---------------------------------------------------------------- export
+
+/// What to put in a pack made from one of the user's scenes ([`export_theme_pack`]).
+#[derive(Debug, Clone)]
+pub struct ThemeExport {
+    /// `[theme] name`: the scene name.
+    pub name: String,
+    /// `[theme] author`.
+    pub author: String,
+    /// `[theme] version` (x.y.z).
+    pub version: String,
+    /// Scene key (day, dawn, dusk, night, mask) and the picture's full path. Day is required.
+    pub pictures: Vec<(String, PathBuf)>,
+    /// Where the sky ends, % from the top, when the scene sets it.
+    pub horizon: Option<f64>,
+}
+
+/// A pack id made from a scene name: lowercase a-z, 0-9 and single dashes ("Cozy Village 2"
+/// -> "cozy-village-2"). "my-theme" when nothing usable is left.
+pub fn theme_id_from(name: &str) -> String {
+    let mut id = String::new();
+    for c in name.chars().flat_map(char::to_lowercase) {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            id.push(c);
+        } else if !id.ends_with('-') && !id.is_empty() {
+            id.push('-');
+        }
+    }
+    let mut id: String = id.trim_end_matches('-').chars().take(64).collect();
+    while id.ends_with('-') {
+        id.pop();
+    }
+    if id.is_empty() { "my-theme".into() } else { id }
+}
+
+/// The picture for one key as pack bytes and extension: PNG and JPEG files are copied as they
+/// are; other pictures (WebP, BMP) become PNG. Videos can't go in a pack.
+fn pack_picture(key: &str, path: &Path) -> Result<(Vec<u8>, &'static str), String> {
+    let shown = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
+    let bytes = std::fs::read(path).map_err(|e| format!("could not read the {key} picture {shown}: {e}"))?;
+    let reader = image::ImageReader::new(Cursor::new(&bytes)).with_guessed_format().map_err(|e| e.to_string())?;
+    let out = match reader.format() {
+        Some(image::ImageFormat::Png) => (bytes, "png"),
+        Some(image::ImageFormat::Jpeg) => (bytes, "jpg"),
+        Some(_) => {
+            let img = reader.decode().map_err(|e| format!("could not read the {key} picture {shown}: {e}"))?;
+            let mut png = Cursor::new(Vec::new());
+            img.write_to(&mut png, image::ImageFormat::Png).map_err(|e| format!("could not convert the {key} picture: {e}"))?;
+            (png.into_inner(), "png")
+        }
+        None => return Err(format!("the {key} picture {shown} is not a picture (a video can't go in a theme)")),
+    };
+    if out.0.len() as u64 > MAX_ENTRY {
+        return Err(format!("the {key} picture is bigger than 40 MB"));
+    }
+    Ok(out)
+}
+
+/// Write `spec` as a format-1 theme pack at `out` (a .zip). The pack is written next to `out`
+/// first and checked with [`validate_theme_pack`], so `out` only ever holds a pack that RWall
+/// (and the importer on another PC) accepts. Returns the checked pack.
+pub fn export_theme_pack(spec: &ThemeExport, out: &Path) -> Result<ThemePack, String> {
+    use std::io::Write;
+    let id = theme_id_from(&spec.name);
+    if !spec.pictures.iter().any(|(k, _)| k == "day") {
+        return Err("the scene has no Day picture".into());
+    }
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut scene = toml::Table::new();
+    for key in KEYS {
+        let Some((_, path)) = spec.pictures.iter().find(|(k, _)| k == key) else { continue };
+        let (bytes, ext) = pack_picture(key, path)?;
+        let file = format!("{key}.{ext}");
+        scene.insert(key.into(), file.clone().into());
+        files.push((file, bytes));
+    }
+    if let Some(h) = spec.horizon.filter(|h| h.is_finite()) {
+        scene.insert("horizon".into(), h.clamp(0.0, 90.0).into());
+    }
+    let mut theme = toml::Table::new();
+    theme.insert("id".into(), id.into());
+    theme.insert("name".into(), spec.name.trim().into());
+    theme.insert("author".into(), spec.author.trim().into());
+    theme.insert("version".into(), spec.version.trim().into());
+    let mut root = toml::Table::new();
+    root.insert("format".into(), 1.into());
+    root.insert("theme".into(), theme.into());
+    root.insert("scene".into(), scene.into());
+    let text = toml::to_string(&root).map_err(|e| e.to_string())?;
+
+    let tmp = out.with_extension("zip.part");
+    let written = (|| {
+        let f = std::fs::File::create(&tmp).map_err(|e| format!("could not write {}: {e}", tmp.display()))?;
+        let mut zip = zip::ZipWriter::new(f);
+        let deflate = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        // pictures are compressed already
+        let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        zip.start_file("theme.toml", deflate).map_err(|e| e.to_string())?;
+        zip.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+        for (name, bytes) in &files {
+            zip.start_file(name.as_str(), stored).map_err(|e| e.to_string())?;
+            zip.write_all(bytes).map_err(|e| e.to_string())?;
+        }
+        zip.finish().map_err(|e| e.to_string())?;
+        validate_theme_pack(&tmp)
+    })();
+    match written {
+        Ok(_) => {
+            std::fs::rename(&tmp, out).map_err(|e| {
+                let _ = std::fs::remove_file(&tmp);
+                format!("could not save {}: {e}", out.display())
+            })?;
+            let mut pack = validate_theme_pack(out)?;
+            pack.zip = out.to_path_buf();
+            Ok(pack)
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
+}

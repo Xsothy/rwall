@@ -39,8 +39,8 @@ pub use catalog::{
 pub use link::{parse_link, Link};
 pub use net::download_item;
 pub use theme::{
-    install_theme_pack, installed_version, validate_theme_pack, validate_theme_pack_for, InstalledTheme, Picture,
-    ThemePack,
+    export_theme_pack, install_theme_pack, installed_version, theme_id_from, validate_theme_pack, validate_theme_pack_for,
+    InstalledTheme, Picture, ThemeExport, ThemePack,
 };
 pub use widget::{verify_widget_pack, WidgetPackInfo};
 

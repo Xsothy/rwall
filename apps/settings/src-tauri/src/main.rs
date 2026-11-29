@@ -728,7 +728,8 @@ fn main() {
             import_widget, remove_widget, open_widgets_folder,
             updates::update_status, updates::update_check, updates::update_later, updates::update_skip, updates::update_set_check,
             updates::update_install, updates::update_cancel, updates::update_now_requested, updates::open_link,
-            getmore::add_requested, getmore::catalog_load, getmore::pack_install, getmore::pack_theme_choice, getmore::pack_cancel
+            getmore::add_requested, getmore::catalog_load, getmore::pack_install, getmore::pack_theme_choice, getmore::pack_cancel,
+            getmore::theme_export, getmore::theme_import
         ])
         .run(tauri::generate_context!())
         .expect("rwall settings");

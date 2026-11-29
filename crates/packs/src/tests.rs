@@ -723,3 +723,65 @@ fn real_packs_validate() {
     }
     let _ = std::fs::remove_dir_all(&work);
 }
+
+// ------------------------------------------------------------ export
+
+fn picture_file(dir: &Path, name: &str, format: image::ImageFormat) -> PathBuf {
+    let img = image::RgbImage::from_fn(32, 18, |x, y| image::Rgb([(x * 7) as u8, (y * 5) as u8, 90]));
+    let p = dir.join(name);
+    img.save_with_format(&p, format).unwrap();
+    p
+}
+
+#[test]
+fn ids_from_scene_names() {
+    assert_eq!(theme_id_from("Cozy Village 2"), "cozy-village-2");
+    assert_eq!(theme_id_from("  Été / Nuit!! "), "t-nuit");
+    assert_eq!(theme_id_from("***"), "my-theme");
+    assert_eq!(theme_id_from(&"a".repeat(80)).len(), 64);
+    assert!(valid_id(&theme_id_from("--Lake--")));
+}
+
+#[test]
+fn an_exported_scene_is_a_valid_pack_that_installs() {
+    let d = temp("export");
+    let spec = ThemeExport {
+        name: "My \"Lake\" scene".into(),
+        author: "Me".into(),
+        version: "1.0.0".into(),
+        pictures: vec![
+            ("day".into(), picture_file(&d, "a day.png", image::ImageFormat::Png)),
+            ("night".into(), picture_file(&d, "n.jpg", image::ImageFormat::Jpeg)),
+            ("dusk".into(), picture_file(&d, "dusk.webp", image::ImageFormat::WebP)),
+            ("mask".into(), picture_file(&d, "m.bmp", image::ImageFormat::Bmp)),
+        ],
+        horizon: Some(120.0),
+    };
+    let out = d.join("rwall-theme-my-lake-scene-1.0.0.zip");
+    let pack = export_theme_pack(&spec, &out).unwrap();
+    assert_eq!(pack.id, "my-lake-scene");
+    assert_eq!(pack.name, "My \"Lake\" scene");
+    assert_eq!(pack.horizon, Some(90.0));
+    let files: Vec<_> = pack.pictures.iter().map(|p| p.file.as_str()).collect();
+    assert_eq!(files, ["day.png", "dusk.png", "night.jpg", "mask.png"]);
+    assert!(!d.join("rwall-theme-my-lake-scene-1.0.0.zip.part").exists());
+
+    let cfg = temp("export-cfg");
+    let installed = install_theme_pack(&validate_theme_pack(&out).unwrap(), &cfg).unwrap();
+    assert_eq!(installed.files.len(), 4);
+    assert!(installed.dir.join("night.jpg").exists());
+}
+
+#[test]
+fn export_refuses_a_scene_without_day_or_with_a_video() {
+    let d = temp("export-bad");
+    let night = picture_file(&d, "n.png", image::ImageFormat::Png);
+    let mut spec = ThemeExport { name: "X".into(), author: "Me".into(), version: "1.0.0".into(), pictures: vec![("night".into(), night)], horizon: None };
+    let out = d.join("x.zip");
+    assert!(export_theme_pack(&spec, &out).unwrap_err().contains("no Day picture"));
+    let clip = d.join("clip.mp4");
+    std::fs::write(&clip, b"\0\0\0\x18ftypmp42 not really a video").unwrap();
+    spec.pictures = vec![("day".into(), clip)];
+    assert!(export_theme_pack(&spec, &out).unwrap_err().contains("video"));
+    assert!(!out.exists());
+}

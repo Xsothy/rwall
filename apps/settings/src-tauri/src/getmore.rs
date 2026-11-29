@@ -446,6 +446,159 @@ pub fn pack_cancel(app: State<App>) {
     app.gm.cancel.store(true, Ordering::SeqCst);
 }
 
+// ---------------------------------------------------------------- export and import a theme pack
+
+/// The pictures and horizon of a scene (`[scenes."<name>"]`, or `[images]` when there are no
+/// scenes), as full paths. Relative paths are next to wallpaper.toml, as the engine reads them.
+fn scene_export(doc: &DocumentMut, cfg: &Path, name: Option<&str>) -> Result<packs::ThemeExport, String> {
+    let (base, name): (Vec<&str>, String) = match name {
+        Some(n) if scene_names(doc).iter().any(|s| s == n) => (vec!["scenes", n], n.to_string()),
+        Some(_) => return Err("That scene is gone.".into()),
+        None => (vec!["images"], "My wallpaper".to_string()),
+    };
+    let mut pictures = Vec::new();
+    for key in ["day", "dawn", "dusk", "night", "mask"] {
+        let path: Vec<&str> = base.iter().copied().chain([key]).collect();
+        let Some(v) = crate::doc::get_s(doc, &path).filter(|v| !v.trim().is_empty()) else { continue };
+        let p = PathBuf::from(v.trim());
+        pictures.push((key.to_string(), if p.is_relative() { cfg.join(p) } else { p }));
+    }
+    if !pictures.iter().any(|(k, _)| k == "day") {
+        return Err(format!("“{name}” has no Day picture. Choose one first: a theme needs it."));
+    }
+    let hz: Vec<&str> = base.iter().copied().chain(["horizon"]).collect();
+    let horizon = crate::doc::get(doc, &hz).and_then(|i| i.as_float().or_else(|| i.as_integer().map(|n| n as f64)));
+    Ok(packs::ThemeExport { name, author: String::new(), version: "1.0.0".into(), pictures, horizon })
+}
+
+/// The Downloads folder, where a saved theme is easy to find and send.
+fn downloads_dir() -> Option<PathBuf> {
+    let d = PathBuf::from(std::env::var_os("USERPROFILE")?).join("Downloads");
+    d.is_dir().then_some(d)
+}
+
+/// Save a scene as a theme pack (.zip, format 1: its pictures, the mask and the horizon) that
+/// anyone can add with "Import theme…", or send to be listed on the website.
+/// `name`: the scene (None = the pictures under [images]). Asks where to save; returns
+/// { saved: false } when the person cancels, else { saved: true, path, file, id, warnings }.
+#[tauri::command]
+pub async fn theme_export(app: State<'_, App>, name: Option<String>, author: String) -> Result<Value, String> {
+    let author = author.trim().to_string();
+    if author.is_empty() || author.chars().count() > 100 || author.chars().any(char::is_control) {
+        return Err("Type your name (up to 100 letters) to put on the theme.".into());
+    }
+    let cfg = cfg_dir(&app);
+    let mut spec = {
+        let mut g = app.inner.lock().unwrap();
+        g.reload_if_edited();
+        scene_export(&g.doc, &cfg, name.as_deref())?
+    };
+    spec.author = author;
+    let id = packs::theme_id_from(&spec.name);
+    let file = format!("rwall-theme-{id}-{}.zip", spec.version);
+    // a thread of its own: the dialog needs a thread whose COM mode nobody else has set
+    let picked = std::thread::spawn(move || {
+        let mut dlg = rfd::FileDialog::new().set_file_name(&file).add_filter("Theme pack", &["zip"]);
+        if let Some(dir) = downloads_dir() {
+            dlg = dlg.set_directory(dir);
+        }
+        dlg.save_file()
+    })
+    .join()
+    .unwrap_or(None);
+    let Some(mut out) = picked else { return Ok(json!({ "saved": false })) };
+    if out.extension().is_none_or(|e| !e.eq_ignore_ascii_case("zip")) {
+        out.set_extension("zip");
+    }
+    let o2 = out.clone();
+    let pack = tauri::async_runtime::spawn_blocking(move || packs::export_theme_pack(&spec, &o2))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("The theme couldn't be saved. ({e})"))?;
+    Ok(json!({
+        "saved": true,
+        "path": out.display().to_string(),
+        "file": out.file_name().map(|f| f.to_string_lossy().into_owned()),
+        "id": pack.id,
+        "warnings": pack.warnings,
+    }))
+}
+
+/// Add a theme pack (.zip) from this PC: the same checks and the same Replace / Keep both
+/// question as Get more (answer a "clash" with `pack_theme_choice`). Returns a snapshot plus
+/// `pack` = { state: "done" | "clash" | "none", kind: "theme", id, name, replaced?, warnings? };
+/// "none" when the person closes the file dialog.
+#[tauri::command]
+pub async fn theme_import(app: State<'_, App>) -> Result<Value, String> {
+    if app.gm.busy.swap(true, Ordering::SeqCst) {
+        return Err("Something is already being added. Wait for it to finish.".into());
+    }
+    discard_pending(&app);
+    let r = run_import(&app).await;
+    app.gm.busy.store(false, Ordering::SeqCst);
+    r
+}
+
+async fn run_import(app: &State<'_, App>) -> Result<Value, String> {
+    let picked = std::thread::spawn(|| {
+        let mut dlg = rfd::FileDialog::new().add_filter("Theme pack", &["zip"]);
+        if let Some(dir) = downloads_dir() {
+            dlg = dlg.set_directory(dir);
+        }
+        dlg.pick_file()
+    })
+    .join()
+    .unwrap_or(None);
+    let Some(src) = picked else {
+        let g = app.inner.lock().unwrap();
+        let mut snap = g.snapshot();
+        snap["pack"] = json!({ "state": "none", "kind": "theme" });
+        return Ok(snap);
+    };
+    let cfg = cfg_dir(app);
+    let tmp = std::env::temp_dir().join(format!("rwall-import-{}", std::process::id()));
+    // work on a copy: the chosen file may change or vanish while the person answers
+    let t2 = tmp.clone();
+    let checked = tauri::async_runtime::spawn_blocking(move || -> Result<ThemePack, String> {
+        let _ = std::fs::remove_dir_all(&t2);
+        std::fs::create_dir_all(&t2).map_err(|e| format!("couldn't make a work folder: {e}"))?;
+        let size = std::fs::metadata(&src).map_err(|e| e.to_string())?.len();
+        if size > packs::MAX_PACK {
+            return Err(format!("the file is {} MB; a theme pack is at most {} MB", size >> 20, packs::MAX_PACK >> 20));
+        }
+        let zip = t2.join("pack.zip");
+        std::fs::copy(&src, &zip).map_err(|e| format!("could not read {}: {e}", src.display()))?;
+        packs::validate_theme_pack(&zip)
+    })
+    .await
+    .map_err(|e| e.to_string())
+    .and_then(|r| r.map_err(|e| format!("This file can't be added as a theme. Nothing was changed. ({e})")));
+    let pack = match checked {
+        Ok(p) => p,
+        Err(e) => {
+            let _ = std::fs::remove_dir_all(&tmp);
+            return Err(e);
+        }
+    };
+    let name = pack.name.clone();
+    let clash = {
+        let mut g = app.inner.lock().unwrap();
+        g.reload_if_edited();
+        scene_names(&g.doc).contains(&name)
+    };
+    if clash {
+        let id = pack.id.clone();
+        *app.gm.pending.lock().unwrap() = Some(Pending { pack, tmp, cfg_dir: cfg });
+        let g = app.inner.lock().unwrap();
+        let mut snap = g.snapshot();
+        snap["pack"] = json!({ "state": "clash", "kind": "theme", "id": id, "name": name });
+        return Ok(snap);
+    }
+    let r = finish_theme(app, &pack, &cfg, ThemeChoice::Replace);
+    let _ = std::fs::remove_dir_all(&tmp);
+    r
+}
+
 // ---------------------------------------------------------------- tests
 
 #[cfg(test)]

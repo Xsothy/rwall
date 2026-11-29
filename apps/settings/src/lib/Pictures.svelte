@@ -25,6 +25,43 @@
     if (s) renaming = null;
   }
 
+  // export this scene as a theme pack (.zip), import one from this PC
+  let exporting = $state(null); // the author name while the export form is open
+  function startExport() {
+    renaming = null; confirmDelete = false;
+    try { exporting = localStorage.getItem('rwall-author') || ''; } catch { exporting = ''; }
+  }
+  async function doExport() {
+    const author = exporting.trim();
+    if (!author) return;
+    try { localStorage.setItem('rwall-author', author); } catch {}
+    try {
+      const r = await call('theme_export', { name: name ?? null, author });
+      exporting = null;
+      if (r?.saved) toast(`Saved ${r.file}. Anyone with RWall can add it with Import theme`);
+      for (const w of r?.warnings || []) toast(`Note: ${w}`);
+    } catch (e) { toast(String(e), true); }
+  }
+  let imported = $state(null); // { state: 'clash' | 'done', name, replaced, warnings }
+  function takeImport(s) {
+    if (s?.doc) app.snap = s;
+    const r = s?.pack;
+    if (!r || r.state === 'none') return;
+    if (r.state === 'cancelled') { imported = null; toast('Cancelled. Nothing was changed'); return; }
+    imported = r;
+  }
+  async function importTheme() {
+    try { takeImport(await call('theme_import')); } catch (e) { toast(String(e), true); }
+  }
+  async function answerImport(choice) {
+    try { takeImport(await call('pack_theme_choice', { choice })); } catch (e) { imported = null; toast(String(e), true); }
+  }
+  async function showImported() {
+    const n = imported?.name;
+    imported = null;
+    if (n) await run('scene', { action: 'show', name: n }, `Showing “${n}”`);
+  }
+
   // prompts for the image generator
   let prompts = $state(['', '', '', '']);
   $effect(() => {
@@ -88,7 +125,8 @@ Flat solid shapes with clean edges. No shading, no gradients, no outlines, no te
 <section class="group">
   <div class="group-head">
     <h2>Scenes</h2>
-    <button class="btn small" style="margin-left:auto" onclick={() => openGetMore('themes')}>Get more themes</button>
+    <button class="btn small" style="margin-left:auto" title="Add a theme pack (.zip) from this PC" onclick={importTheme}>Import theme…</button>
+    <button class="btn small" onclick={() => openGetMore('themes')}>Get more themes</button>
     <p>Each scene has its own day, dawn, dusk and night pictures. Click one to show it on the desktop. A video clip (mp4, mov, wmv…) works too: it loops, for your own swaying animation.</p>
   </div>
   <div class="scenes">
@@ -112,6 +150,14 @@ Flat solid shapes with clean edges. No shading, no gradients, no outlines, no te
         <button class="btn small primary" type="submit">Save name</button>
         <button class="btn small" type="button" onclick={() => (renaming = null)}>Cancel</button>
       </form>
+    {:else if exporting !== null}
+      <form class="inline-name" onsubmit={(e) => { e.preventDefault(); doExport(); }}>
+        <label for="theme-author">Your name, shown as the theme’s author</label>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input id="theme-author" class="text" bind:value={exporting} maxlength="100" autofocus>
+        <button class="btn small primary" type="submit" disabled={!exporting.trim()}>Save as .zip…</button>
+        <button class="btn small" type="button" onclick={() => (exporting = null)}>Cancel</button>
+      </form>
     {:else if confirmDelete}
       <div class="inline-name">
         <div class="confirm">
@@ -125,11 +171,51 @@ Flat solid shapes with clean edges. No shading, no gradients, no outlines, no te
         <span class="cur">“{name}”</span>
         <button class="btn small" onclick={() => (renaming = name)}>Rename</button>
         <button class="btn small" title="A copy with the same pictures, to make a variation" onclick={() => run('scene', { action: 'duplicate', name }, (s) => `Made “${s.done}”`)}>Duplicate</button>
+        <button class="btn small" title="Save this scene's pictures and mask as a theme pack (.zip) to share" onclick={startExport}>Export theme…</button>
         <button class="btn small danger" onclick={() => (confirmDelete = true)}>Delete…</button>
       </div>
     {/if}
+  {:else if pics.day}
+    <div class="scene-tools">
+      <button class="btn small" title="Save these pictures and the mask as a theme pack (.zip) to share" onclick={startExport}>Export theme…</button>
+    </div>
+    {#if exporting !== null}
+      <form class="inline-name" onsubmit={(e) => { e.preventDefault(); doExport(); }}>
+        <label for="theme-author2">Your name, shown as the theme’s author</label>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input id="theme-author2" class="text" bind:value={exporting} maxlength="100" autofocus>
+        <button class="btn small primary" type="submit" disabled={!exporting.trim()}>Save as .zip…</button>
+        <button class="btn small" type="button" onclick={() => (exporting = null)}>Cancel</button>
+      </form>
+    {/if}
   {/if}
 </section>
+
+{#if imported}
+  <div class="scrim" role="presentation" onclick={() => imported.state === 'done' && (imported = null)}>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="imp-q" tabindex="-1"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); imported.state === 'clash' ? answerImport('cancel') : (imported = null); } }}>
+      {#if imported.state === 'clash'}
+        <h2 id="imp-q">You already have a scene called “{imported.name}”.</h2>
+        <p>Replace it with the imported one, or keep both?</p>
+        <div class="actions">
+          <button class="btn primary" onclick={() => answerImport('replace')}>Replace</button>
+          <button class="btn" onclick={() => answerImport('keep')}>Keep both</button>
+          <button class="btn" onclick={() => answerImport('cancel')}>Cancel</button>
+        </div>
+      {:else}
+        <h2 id="imp-q">{imported.name} {imported.replaced ? 'is updated' : 'is added'}.</h2>
+        <p>It is a new scene above. Your own pictures were not changed.</p>
+        {#each imported.warnings || [] as w}<p>Note: {w}</p>{/each}
+        <div class="actions">
+          <button class="btn primary" onclick={showImported}>Use it now</button>
+          <button class="btn" onclick={() => (imported = null)}>Close</button>
+        </div>
+      {/if}
+    </div>
+  </div>
+{/if}
 
 <section class="group">
   <div class="group-head">

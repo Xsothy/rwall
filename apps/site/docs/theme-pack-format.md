@@ -2,7 +2,9 @@
 
 A theme pack is one RWall scene, meaning its four time-of-day pictures plus an optional
 mask, in a single zip file. RWall imports packs since 0.9.0 (Settings > Get more, or the "Add to RWall" button on the site). This spec is for
-that importer (`crates/packs`), and for `scripts/build-themes.mjs`, which writes the packs on this site.
+that importer (`crates/packs`), for `scripts/build-themes.mjs`, which writes the packs on this site, and for
+Settings → Pictures → **Export theme…** (`export_theme_pack` in `crates/packs`), which writes a pack from one
+of your scenes. **Import theme…** on the same page adds a pack from a file, with the same checks as Get more.
 
 ## File name
 

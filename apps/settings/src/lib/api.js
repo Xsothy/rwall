@@ -171,6 +171,13 @@ async function mock(cmd, a) {
     }
     case 'pack_theme_choice': return { ...snap(), pack: { state: a.choice === 'cancel' ? 'cancelled' : 'done', kind: 'theme', id: 'retro', name: a.choice === 'keep' ? 'Retro (2)' : 'Retro', replaced: a.choice === 'replace', warnings: [] } };
     case 'pack_cancel': G.cancel = true; return null;
+    case 'theme_export': return { saved: true, file: `rwall-theme-${(a.name || 'my-wallpaper').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-1.0.0.zip`, id: 'x', warnings: [] };
+    case 'theme_import': {
+      const name = 'Retro';
+      if (M.doc.scenes?.[name]) return { ...snap(), pack: { state: 'clash', kind: 'theme', id: 'retro', name } };
+      (M.doc.scenes ??= {})[name] = { day: 'sample:9:day' };
+      return { ...snap(), pack: { state: 'done', kind: 'theme', id: 'retro', name, replaced: false, warnings: [] } };
+    }
     case 'open_link': window.open(a.url, '_blank', 'noopener'); return null;
   }
   throw `Not in the preview: ${cmd}`;
