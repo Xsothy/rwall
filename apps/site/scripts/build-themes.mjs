@@ -107,9 +107,10 @@ const THEMES = [
     // shaded water and marked a bit of dock); grey outlines removed.
     // 1.0.2: a second, cleaner AI mask (mask-original-2.png), cyan, outlines and the dock patch
     // under the bridge painted black.
+    // 1.0.3: no green (tree sway only suits big trees, these are small pot plants).
     id: 'canal-market-district',
     name: 'Canal market district',
-    version: '1.0.2',
+    version: '1.0.3',
     sources: {
       ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Canal market district', `${s}.png`)])),
       mask: home('Pictures', 'Canal market district', 'mask.png'),
