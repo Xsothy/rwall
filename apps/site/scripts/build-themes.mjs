@@ -105,9 +105,11 @@ const THEMES = [
     // was painted black; mask-original.png in the folder is the AI's own.
     // 1.0.1: the mask's water redrawn from the Day picture (the AI's was speckled, missed the
     // shaded water and marked a bit of dock); grey outlines removed.
+    // 1.0.2: a second, cleaner AI mask (mask-original-2.png), cyan, outlines and the dock patch
+    // under the bridge painted black.
     id: 'canal-market-district',
     name: 'Canal market district',
-    version: '1.0.1',
+    version: '1.0.2',
     sources: {
       ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Canal market district', `${s}.png`)])),
       mask: home('Pictures', 'Canal market district', 'mask.png'),
