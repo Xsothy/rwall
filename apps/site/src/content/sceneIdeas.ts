@@ -1,5 +1,5 @@
-// 100 scene ideas for new themes, shown on /themes in "Make a theme". From the owner's list
-// "100 scene ideas for rwall (top-down, no sky)", kept as written. `rec` = the list's * (a good
+// 110 scene ideas for new themes, shown on /themes in "Make a theme". From the owner's list
+// "100 scene ideas for rwall (top-down, no sky)", kept as written, plus 101–110 (Cyberpunk and neon) added later. `rec` = the list's * (a good
 // first pick); `done` = already a theme on this site. The Day prompt is the list's own; Dawn, Dusk,
 // Night and the mask prompt are built in lib/scenePrompts.ts from the same wording rwall Settings uses.
 
@@ -866,6 +866,91 @@ export const sceneGroups: SceneGroup[] = [
         "done": false,
         "scene": "a secluded sanctuary in a green valley ringed by cliffs, a cosy cottage, a waterfall into a clear pond, gardens, an orchard, a small shrine and winding stone paths",
         "day": "a secluded sanctuary in a green valley ringed by cliffs, a cosy cottage, a waterfall into a clear pond, gardens, an orchard, a small shrine and winding stone paths, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
+      }
+    ]
+  },
+  {
+    "name": "Cyberpunk and neon",
+    "scenes": [
+      {
+        "n": 101,
+        "title": "Neon alley",
+        "rec": true,
+        "done": false,
+        "scene": "a narrow back alley between tall concrete buildings, pink and cyan neon sign boards, cracked asphalt, air vents, tangled cables overhead, a small ramen stall with paper lanterns and a drainage canal along one side",
+        "day": "a narrow back alley between tall concrete buildings, pink and cyan neon sign boards, cracked asphalt, air vents, tangled cables overhead, a small ramen stall with paper lanterns and a drainage canal along one side, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
+      },
+      {
+        "n": 102,
+        "title": "Canal market district",
+        "rec": true,
+        "done": false,
+        "scene": "a city canal lined with stacked shop fronts, big billboard screens, small moored boats, a metal footbridge, crates and vending machines along the edge",
+        "day": "a city canal lined with stacked shop fronts, big billboard screens, small moored boats, a metal footbridge, crates and vending machines along the edge, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
+      },
+      {
+        "n": 103,
+        "title": "Rooftop garden hideout",
+        "rec": false,
+        "done": false,
+        "scene": "a city rooftop with a small hydroponic garden, a water tank, solar panels, string lights, a satellite dish and a small square pool, with neon sign boards on the buildings around it",
+        "day": "a city rooftop with a small hydroponic garden, a water tank, solar panels, string lights, a satellite dish and a small square pool, with neon sign boards on the buildings around it, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
+      },
+      {
+        "n": 104,
+        "title": "Night market crossroads",
+        "rec": false,
+        "done": false,
+        "scene": "a street crossing full of food stalls under colourful awnings, kanji sign boards, tiled pavement, a round fountain in the middle and stacks of crates",
+        "day": "a street crossing full of food stalls under colourful awnings, kanji sign boards, tiled pavement, a round fountain in the middle and stacks of crates, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
+      },
+      {
+        "n": 105,
+        "title": "Overgrown megacity ruin",
+        "rec": false,
+        "done": false,
+        "scene": "broken skyscraper rooftops reclaimed by vines and trees, a still lake in a collapsed plaza, old neon sign frames and rusted drones half buried in moss",
+        "day": "broken skyscraper rooftops reclaimed by vines and trees, a still lake in a collapsed plaza, old neon sign frames and rusted drones half buried in moss, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
+      },
+      {
+        "n": 106,
+        "title": "Harbour container yard",
+        "rec": false,
+        "done": false,
+        "scene": "a dockside yard of stacked shipping containers in bright colours, cranes, painted lane markings and dark harbour water along the dock edge",
+        "day": "a dockside yard of stacked shipping containers in bright colours, cranes, painted lane markings and dark harbour water along the dock edge, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
+      },
+      {
+        "n": 107,
+        "title": "Shrine in the city",
+        "rec": false,
+        "done": false,
+        "scene": "a small shrine squeezed between neon towers, a red torii gate, a stone lantern, a koi pond and a cherry tree beside a vending machine",
+        "day": "a small shrine squeezed between neon towers, a red torii gate, a stone lantern, a koi pond and a cherry tree beside a vending machine, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
+      },
+      {
+        "n": 108,
+        "title": "Server farm courtyard",
+        "rec": false,
+        "done": false,
+        "scene": "an open courtyard of server racks, cooling water channels, thick cable trays, metal walkways and air vents",
+        "day": "an open courtyard of server racks, cooling water channels, thick cable trays, metal walkways and air vents, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
+      },
+      {
+        "n": 109,
+        "title": "Hacker's apartment block",
+        "rec": false,
+        "done": false,
+        "scene": "the top of a crowded apartment block with balconies full of plants, laundry lines, air conditioners, satellite dishes and a small rooftop water tank",
+        "day": "the top of a crowded apartment block with balconies full of plants, laundry lines, air conditioners, satellite dishes and a small rooftop water tank, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
+      },
+      {
+        "n": 110,
+        "title": "Neon pier boardwalk",
+        "rec": false,
+        "done": false,
+        "scene": "a wooden pier over dark sea water with arcade booths, neon sign boards, the base of a small ferris wheel and benches along the rail",
+        "day": "a wooden pier over dark sea water with arcade booths, neon sign boards, the base of a small ferris wheel and benches along the rail, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
       }
     ]
   }
