@@ -100,6 +100,17 @@ const THEMES = [
       mask: home('Pictures', 'Japanese-countryside-homestead', 'maskpng.png'),
     },
   },
+  {
+    // 1672x941 PNGs from scene idea #102. The mask's cyan (it marked the billboards as waterfalls)
+    // was painted black; mask-original.png in the folder is the AI's own.
+    id: 'canal-market-district',
+    name: 'Canal market district',
+    version: '1.0.0',
+    sources: {
+      ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Canal market district', `${s}.png`)])),
+      mask: home('Pictures', 'Canal market district', 'mask.png'),
+    },
+  },
 ]
 
 // ---------------------------------------------------------------- ffmpeg
@@ -171,6 +182,15 @@ function themeToml(t, files) {
 }
 
 // ---------------------------------------------------------------- main
+
+// `npm run themes -- --only <id>` builds just that theme (summary.json then lists only it)
+const onlyAt = process.argv.indexOf('--only')
+if (onlyAt > 0) {
+  const id = process.argv[onlyAt + 1]
+  const keep = THEMES.filter((t) => t.id === id)
+  if (!keep.length) throw new Error(`--only: no theme ${id}`)
+  THEMES.splice(0, THEMES.length, ...keep)
+}
 
 const relHome = (p) => '~/' + path.relative(HOME, p).split(path.sep).join('/')
 const relRoot = (p) => path.relative(ROOT, p).split(path.sep).join('/')

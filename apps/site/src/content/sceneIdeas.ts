@@ -884,7 +884,7 @@ export const sceneGroups: SceneGroup[] = [
         "n": 102,
         "title": "Canal market district",
         "rec": true,
-        "done": false,
+        "done": true,
         "scene": "a city canal lined with stacked shop fronts, big billboard screens, small moored boats, a metal footbridge, crates and vending machines along the edge",
         "day": "a city canal lined with stacked shop fronts, big billboard screens, small moored boats, a metal footbridge, crates and vending machines along the edge, seen from a high top-down isometric angle, the ground filling the whole picture, no sky and no horizon visible, at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water. wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no characters, no particles, no text, no watermark."
       },

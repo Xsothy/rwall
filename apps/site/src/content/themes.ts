@@ -95,4 +95,20 @@ export const themes: Theme[] = [
     sha256: '78dac6412708cb18b192c02ca376e1e50e11e60d02c16a95799120d24e5e8a35',
     blurb: 'Four PNG pictures, one per time of day, with a mask so the trees, bushes, koi pond, rice paddies and little waterfall move.',
   },
+  {
+    id: 'canal-market-district',
+    name: 'Canal market district',
+    version: '1.0.0',
+    author: 'RWall', // TODO(owner): author name
+    hasMask: true,
+    thumbs: thumbs('canal-market-district'),
+    thumbWidth: 960,
+    thumbHeight: 540,
+    width: 1672,
+    height: 941,
+    file: 'rwall-theme-canal-market-district-1.0.0.zip',
+    sizeBytes: 18477320,
+    sha256: 'cf64960d56f827289be033f30afd2ff93f212dfcda3c85bb5f78323fd29a88bf',
+    blurb: 'A neon city canal with market stalls, billboards and moored boats. Four PNG pictures, one per time of day, with a mask so the canal water and the plants move.',
+  },
 ]
