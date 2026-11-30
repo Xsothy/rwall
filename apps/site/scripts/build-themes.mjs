@@ -103,9 +103,11 @@ const THEMES = [
   {
     // 1672x941 PNGs from scene idea #102. The mask's cyan (it marked the billboards as waterfalls)
     // was painted black; mask-original.png in the folder is the AI's own.
+    // 1.0.1: the mask's water redrawn from the Day picture (the AI's was speckled, missed the
+    // shaded water and marked a bit of dock); grey outlines removed.
     id: 'canal-market-district',
     name: 'Canal market district',
-    version: '1.0.0',
+    version: '1.0.1',
     sources: {
       ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Canal market district', `${s}.png`)])),
       mask: home('Pictures', 'Canal market district', 'mask.png'),

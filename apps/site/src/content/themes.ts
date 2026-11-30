@@ -98,7 +98,7 @@ export const themes: Theme[] = [
   {
     id: 'canal-market-district',
     name: 'Canal market district',
-    version: '1.0.0',
+    version: '1.0.1',
     author: 'RWall', // TODO(owner): author name
     hasMask: true,
     thumbs: thumbs('canal-market-district'),
@@ -106,9 +106,9 @@ export const themes: Theme[] = [
     thumbHeight: 540,
     width: 1672,
     height: 941,
-    file: 'rwall-theme-canal-market-district-1.0.0.zip',
-    sizeBytes: 18477320,
-    sha256: 'cf64960d56f827289be033f30afd2ff93f212dfcda3c85bb5f78323fd29a88bf',
+    file: 'rwall-theme-canal-market-district-1.0.1.zip',
+    sizeBytes: 16956238,
+    sha256: '68fced02e6c60531db0249d5de67abbba23ab7d4512be2cc5d20f67b6d67431b',
     blurb: 'A neon city canal with market stalls, billboards and moored boats. Four PNG pictures, one per time of day, with a mask so the canal water and the plants move.',
   },
 ]
