@@ -17,8 +17,8 @@ export const releases: Release[] = [
     date: '2026-12-01',
     title: '🌊 RWall 0.9.2 — Paint your own wave lines',
     file: 'rwall-setup-0.9.2.exe',
-    sizeBytes: 0, // filled by: node scripts/release.mjs prepare
-    sha256: '', // filled by: node scripts/release.mjs prepare
+    sizeBytes: 35452840,
+    sha256: '58cfd204aa12e69e40e54a29b152c830e8da928376e50fc40c8685252a3ad107',
     // Written by Claude for the owner (from the 0.9.2 work); change the words as you like.
     installNote:
       'Already on 0.8.0 or newer? RWall offers this update by itself: click **Update now**. Or run `rwall-setup-0.9.2.exe` over your current RWall. It keeps all your settings and pictures.',
