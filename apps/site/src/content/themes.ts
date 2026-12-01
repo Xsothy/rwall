@@ -111,4 +111,20 @@ export const themes: Theme[] = [
     sha256: '8fe1723880955ec8041faea8c05a601b32adbdfb635b4f67432a859126527c8a',
     blurb: 'A neon city canal with market stalls, billboards and moored boats. Four PNG pictures, one per time of day, with a mask so the canal water and the bushes move.',
   },
+  {
+    id: 'bubble-lagoon-city',
+    name: 'Bubble lagoon city',
+    version: '1.0.0',
+    author: 'RWall', // TODO(owner): author name
+    hasMask: true,
+    thumbs: thumbs('bubble-lagoon-city'),
+    thumbWidth: 960,
+    thumbHeight: 540,
+    width: 2000,
+    height: 1116,
+    file: 'rwall-theme-bubble-lagoon-city-1.0.0.zip',
+    sizeBytes: 20746417,
+    sha256: 'fd694dd6cc78c0ab09e46dd044ddc919b544e4da8b469317f9f0d6ad7868cc3e',
+    blurb: 'A future city on a bright lagoon, with floating bubbles, islands and waterfalls. Four PNG pictures, one per time of day, with a mask so the lagoon, the waterfalls and the palms move.',
+  },
 ]
