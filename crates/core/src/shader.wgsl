@@ -257,9 +257,19 @@ fn hue_rot(c: vec3f, a: f32) -> vec3f {
       }
       // --- lapping: short light dashes 2 px off the shore, stepping to 3 px and back twice
       // per 5 s loop, moving along the shore ---
-      let lap_at = 2.0 + step(0.5, fract(cell_t / 2.5));
-      if (abs(shore_px - lap_at) < 0.5 && fract((P.x + 0.5 * P.y) / 7.0 - cell_t / 2.5) < 0.5) {
-        glint = max(glint, 0.6);
+      // A mask with magenta lapping lines (motion.rs: green 0..0.6 off the falls) gets dashes
+      // only along those lines instead, in perspective: thinner and shorter toward the top
+      if (mm.b < 0.1 && mm.g > 0.8) {
+        let lap_at = 2.0 + step(0.5, fract(cell_t / 2.5));
+        if (abs(shore_px - lap_at) < 0.5 && fract((P.x + 0.5 * P.y) / 7.0 - cell_t / 2.5) < 0.5) {
+          glint = max(glint, 0.6);
+        }
+      } else if (mm.b < 0.1 && mm.g > 0.01) {
+        let near = clamp(p.y, 0.0, 1.0);          // 0 at the top (far) .. 1 at the bottom
+        let on_line = mm.g / 0.6;                  // 1 along the middle of a painted line
+        if (on_line > mix(0.8, 0.3, near) && fract((P.x + 0.5 * P.y) / mix(3.0, 7.0, near) - cell_t / 2.5) < 0.5) {
+          glint = max(glint, 0.6);
+        }
       }
       glint *= min(ws, 1.0);
     }

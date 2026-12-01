@@ -7,10 +7,19 @@
 //! copy for the water: red = still water, blue = waterfall, green = how far down its fall a
 //! spot is (0 at the lip .. 1 at the base), alpha = water blurred, i.e. how far from the shore
 //! (0.5 at the shore, 1 in open water).
+//!
+//! Lapping lines: magenta strokes painted on the water say where the light dashes go (the
+//! water under them still ripples). Off the falls, green carries them: 0..LINE_MAX = how
+//! strongly a spot is on a painted line. A mask with no magenta at all keeps the old way,
+//! dashes a little off every shore: green = 255 there.
 use image::{Rgba, RgbaImage};
 
 /// Work width: plenty for soft edges, small on the GPU.
 const W: u32 = 640;
+
+/// Green, off the falls, for "on a painted lapping line" (scaled 0..this); 255 = no lines
+/// painted, dashes along every shore. Keep in step with shader.wgsl.
+pub const LINE_MAX: u8 = 153;
 
 /// `img` is the mask already cropped like the pictures. Pure red = water, cyan = waterfalls;
 /// white, yellow and grey stay still, so an outline or a stray highlight does nothing.
@@ -20,12 +29,30 @@ pub fn from_painted(img: &RgbaImage) -> RgbaImage {
     let mut out = RgbaImage::new(W, h);
     for (o, p) in out.pixels_mut().zip(small.pixels()) {
         let [r, g, b] = [p[0] as i32, p[1] as i32, p[2] as i32];
-        // a pixel counts by how much its colour stands out from the other channels
-        let water = (r - g.max(b)).clamp(0, 255) as u8;
+        // a pixel counts by how much its colour stands out from the other channels; magenta
+        // (a lapping line) is water too
+        let water = ((r - g.max(b)).max(0) + (r.min(b) - g).max(0)).clamp(0, 255) as u8;
         let fall = (g.min(b) - r).clamp(0, 255) as u8;
         *o = Rgba([water, 0, fall, 255]);
     }
+    // lapping lines: the strongest magenta under each work pixel, so a thin stroke survives
+    // the shrink, then softened so a line is strongest along its middle
+    let mut line = image::GrayImage::new(W, h);
+    let (iw, ih) = (img.width().max(1) as u64, img.height().max(1) as u64);
+    for (x, y, p) in img.enumerate_pixels() {
+        let v = (p[0].min(p[2]) as i32 - p[1] as i32).clamp(0, 255) as u8;
+        if v > 0 {
+            let (lx, ly) = ((x as u64 * W as u64 / iw) as u32, (y as u64 * h as u64 / ih) as u32);
+            let l = line.get_pixel_mut(lx.min(W - 1), ly.min(h - 1));
+            l[0] = l[0].max(v);
+        }
+    }
+    let lines = line.pixels().any(|l| l[0] > 128);
+    let line = image::imageops::blur(&line, 0.8);
     let mut out = image::imageops::blur(&out, 0.8);
+    for (o, l) in out.pixels_mut().zip(line.pixels()) {
+        o[1] = if lines { (l[0] as u32 * LINE_MAX as u32 / 255) as u8 } else { 255 };
+    }
     // water depth: 0.5 at the shore rising to 1 a few art pixels in (alpha) -> lapping lines a
     // fixed distance off the shore, bigger row wobble in deep water
     let water = image::GrayImage::from_fn(W, h, |x, y| image::Luma([out.get_pixel(x, y)[0]]));
@@ -91,6 +118,20 @@ mod tests {
         for i in 2..8 {
             assert!(at(i)[0] < 10 && at(i)[2] < 10, "colour {i} is neither");
         }
+        assert_eq!(at(0)[1], 255, "no magenta painted: dashes along every shore");
+    }
+
+    /// Magenta is water with a lapping line on it; once a mask has one, the rest of the water
+    /// has none.
+    #[test]
+    fn lapping_lines() {
+        let img = RgbaImage::from_fn(640, 200, |_, y| if (95..105).contains(&y) { Rgba([255, 0, 255, 255]) } else { Rgba([255, 0, 0, 255]) });
+        let m = super::from_painted(&img);
+        let at = |y: u32| *m.get_pixel(320, y * m.height() / 200);
+        assert!(at(100)[0] > 240, "magenta is water");
+        assert!(at(100)[1] > super::LINE_MAX - 10 && at(100)[1] <= super::LINE_MAX, "on the line: {}", at(100)[1]);
+        assert!(at(20)[1] == 0 && at(180)[1] == 0, "off the line: {} {}", at(20)[1], at(180)[1]);
+        assert!(at(20)[0] > 240, "red is still water");
     }
 
     /// Down a waterfall the position runs 0 at the lip to 1 at the base; one cut by the
