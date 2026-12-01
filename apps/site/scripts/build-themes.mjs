@@ -120,9 +120,10 @@ const THEMES = [
     // 2000x1116 PNGs from the owner. Mask (mask-original.webp, 1376x768) cleaned and scaled up:
     // green kept only on the big palms, the bubbles and the front grass painted black, the lagoon
     // below the right-hand falls made water instead of waterfall.
+    // 1.0.1: same pictures; 1.0.0's download address got a cached 404 at Cloudflare (4 h).
     id: 'bubble-lagoon-city',
     name: 'Bubble lagoon city',
-    version: '1.0.0',
+    version: '1.0.1',
     sources: {
       ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Bubble lagoon city', `${s}.png`)])),
       mask: home('Pictures', 'Bubble lagoon city', 'mask.png'),

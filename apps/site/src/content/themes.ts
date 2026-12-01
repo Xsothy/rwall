@@ -114,7 +114,7 @@ export const themes: Theme[] = [
   {
     id: 'bubble-lagoon-city',
     name: 'Bubble lagoon city',
-    version: '1.0.0',
+    version: '1.0.1',
     author: 'RWall', // TODO(owner): author name
     hasMask: true,
     thumbs: thumbs('bubble-lagoon-city'),
@@ -122,9 +122,9 @@ export const themes: Theme[] = [
     thumbHeight: 540,
     width: 2000,
     height: 1116,
-    file: 'rwall-theme-bubble-lagoon-city-1.0.0.zip',
-    sizeBytes: 20746417,
-    sha256: 'fd694dd6cc78c0ab09e46dd044ddc919b544e4da8b469317f9f0d6ad7868cc3e',
+    file: 'rwall-theme-bubble-lagoon-city-1.0.1.zip',
+    sizeBytes: 20746418,
+    sha256: '427fe617b8b80e5070702d2b3fc0dfbf555fdb9f38d845df5acc2b512761b262',
     blurb: 'A future city on a bright lagoon, with floating bubbles, islands and waterfalls. Four PNG pictures, one per time of day, with a mask so the lagoon, the waterfalls and the palms move.',
   },
 ]
