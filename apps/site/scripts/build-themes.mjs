@@ -56,26 +56,26 @@ const THEMES = [
     // only these five files from that folder, nothing else
     id: 'turquoise-lake-sanctuary',
     name: 'Turquoise lake sanctuary',
-    version: '1.0.0',
+    version: '1.0.1', // 1.0.1: magenta lapping lines (mask-lines), needs RWall 0.9.2
     sources: {
       day: home('Pictures', 'turquoise lake sanctuary', 'day-v2.png'),
       dawn: home('Pictures', 'turquoise lake sanctuary', 'dawn-v2.png'),
       dusk: home('Pictures', 'turquoise lake sanctuary', 'dusk.png'),
       night: home('Pictures', 'turquoise lake sanctuary', 'night.png'),
-      mask: home('Pictures', 'turquoise lake sanctuary', 'animation-mask.png'),
+      mask: home('Pictures', 'turquoise lake sanctuary', 'animation-mask-lines.png'),
     },
   },
   {
     id: 'enchanted-forest',
     name: 'Enchanted forest',
     // 1.1.0: adds the mask (1672x941, the same size as the pictures)
-    version: '1.1.0',
+    version: '1.1.1', // 1.1.1: magenta lapping lines (mask-lines), needs RWall 0.9.2
     pending: 'Owner still has to choose the plain pictures or the AI-enhanced (Picsart) ones.',
     sources: {
       ...Object.fromEntries(
         SLOTS.map((s) => [s, home('Pictures', 'enchanted-forest', `enchanted-forest-${s}${ENCHANTED_FOREST_VARIANT}.png`)]),
       ),
-      mask: home('Pictures', 'enchanted-forest', 'mask.png'),
+      mask: home('Pictures', 'enchanted-forest', 'mask-lines.png'),
     },
   },
   {
@@ -83,10 +83,10 @@ const THEMES = [
     // The owner chose to ship the mask as it is (its cyan market-tent roof shimmers like a fall).
     id: 'cozy-medieval-countryside-village',
     name: 'Cozy medieval countryside village',
-    version: '1.0.0',
+    version: '1.0.1', // 1.0.1: magenta lapping lines (mask-lines), needs RWall 0.9.2
     sources: {
       ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Cozy medieval countryside village', `${s}.jpg`)])),
-      mask: home('Pictures', 'Cozy medieval countryside village', 'mask.jpg'),
+      mask: home('Pictures', 'Cozy medieval countryside village', 'mask-lines.png'),
     },
   },
   {
@@ -94,10 +94,10 @@ const THEMES = [
     id: 'japanese-countryside-homestead',
     name: 'Japanese countryside homestead',
     // 1.0.1: new day picture (adds the waterfall, koi, lily pads and lantern)
-    version: '1.0.1',
+    version: '1.0.2', // 1.0.2: magenta lapping lines (mask-lines), needs RWall 0.9.2
     sources: {
       ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Japanese-countryside-homestead', `${s}.png`)])),
-      mask: home('Pictures', 'Japanese-countryside-homestead', 'maskpng.png'),
+      mask: home('Pictures', 'Japanese-countryside-homestead', 'mask-lines.png'),
     },
   },
   {
@@ -110,10 +110,10 @@ const THEMES = [
     // 1.0.3: no green (tree sway only suits big trees, these are small pot plants).
     id: 'canal-market-district',
     name: 'Canal market district',
-    version: '1.0.3',
+    version: '1.0.4', // 1.0.4: magenta lapping lines (mask-lines), needs RWall 0.9.2
     sources: {
       ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Canal market district', `${s}.png`)])),
-      mask: home('Pictures', 'Canal market district', 'mask.png'),
+      mask: home('Pictures', 'Canal market district', 'mask-lines.png'),
     },
   },
   {
@@ -123,10 +123,10 @@ const THEMES = [
     // 1.0.1: same pictures; 1.0.0's download address got a cached 404 at Cloudflare (4 h).
     id: 'bubble-lagoon-city',
     name: 'Bubble lagoon city',
-    version: '1.0.1',
+    version: '1.0.2', // 1.0.2: magenta lapping lines (mask-lines), needs RWall 0.9.2
     sources: {
       ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Bubble lagoon city', `${s}.png`)])),
-      mask: home('Pictures', 'Bubble lagoon city', 'mask.png'),
+      mask: home('Pictures', 'Bubble lagoon city', 'mask-lines.png'),
     },
   },
 ]

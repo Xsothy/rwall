@@ -53,12 +53,12 @@ const table: Record<string, Entry> = Object.fromEntries([
   installer('0.2.0'),
   installer('0.1.1'),
   themePack('retro', '1.0.0'),
-  themePack('turquoise-lake-sanctuary', '1.0.0'),
-  themePack('enchanted-forest', '1.1.0'),
-  themePack('cozy-medieval-countryside-village', '1.0.0'),
-  themePack('japanese-countryside-homestead', '1.0.1'),
-  themePack('canal-market-district', '1.0.3'),
-  themePack('bubble-lagoon-city', '1.0.1'),
+  themePack('turquoise-lake-sanctuary', '1.0.1'),
+  themePack('enchanted-forest', '1.1.1'),
+  themePack('cozy-medieval-countryside-village', '1.0.1'),
+  themePack('japanese-countryside-homestead', '1.0.2'),
+  themePack('canal-market-district', '1.0.4'),
+  themePack('bubble-lagoon-city', '1.0.2'),
   // TODO(owner): upload release/widgets/rwall-widget-clock-2.0.0.zip to rwall/widgets/, then
   // replace this line with widgetPack('clock', '2.0.0') to turn its download link on.
   widgetPack('clock', '2.0.0'),
