@@ -39,6 +39,7 @@ export const notUploaded = ([file]: [string, Entry]): [string, Entry] => [file, 
 
 /** Every downloadable file -> where it lives. */
 const table: Record<string, Entry> = Object.fromEntries([
+  installer('0.9.3'),
   installer('0.9.2'),
   installer('0.9.1'),
   installer('0.9.0'),

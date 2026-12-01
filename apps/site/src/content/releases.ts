@@ -13,6 +13,37 @@ import type { Release } from './types'
 
 export const releases: Release[] = [
   {
+    version: '0.9.3',
+    date: '2026-12-01',
+    title: '💾 RWall 0.9.3 — Back up your settings',
+    file: 'rwall-setup-0.9.3.exe',
+    sizeBytes: 35444791,
+    sha256: '39b315ad9e926cf3d7b080e848570390057e0f73bc0b5fce45e9354573291ece',
+    // Written by Claude for the owner (from the 0.9.3 work); change the words as you like.
+    installNote:
+      'Already on 0.8.0 or newer? RWall offers this update by itself: click **Update now**. Or run `rwall-setup-0.9.3.exe` over your current RWall. It keeps all your settings and pictures.',
+    kickstart: [
+      'Open Settings → **Home** and scroll to **Backup**. Click **Export settings…** and save the file somewhere safe.',
+      'On another PC (or after a reinstall), click **Import settings…** and pick that file. Changed your mind? **Undo** brings your old settings back.',
+      'Pictures aren’t in the file, only where they are. If one isn’t on this PC, choose it again on the Pictures page.',
+    ],
+    sections: [
+      {
+        heading: '✨ New',
+        items: [
+          '💾 Back up your settings: export them all to one file and import them back, here or on another PC',
+          '↩️ Importing keeps your old settings, so Undo brings them back',
+        ],
+      },
+      {
+        heading: '🧹 Cleaned up',
+        items: [
+          '🌧 The “Rain on glass” and “Wave” sliders are gone: they no longer did anything (rain shows as raindrops on the water)',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.9.2',
     date: '2026-12-01',
     title: '🌊 RWall 0.9.2 — Paint your own wave lines',
