@@ -7,9 +7,6 @@ pub struct Effects {
     pub speed: f32,
     pub zoom: f32,
     pub pan: f32,
-    pub wave: f32,
-    pub wave_scale: f32,
-    pub ripple: f32,
     pub heat: f32,
     pub hue: f32,
     pub saturation: f32,
@@ -37,7 +34,7 @@ pub struct Effects {
 impl Default for Effects {
     fn default() -> Self {
         Self {
-            speed: 1.0, zoom: 0.25, pan: 0.3, wave: 0.0, wave_scale: 8.0, ripple: 0.0, heat: 0.0,
+            speed: 1.0, zoom: 0.25, pan: 0.3, heat: 0.0,
             hue: 0.0, saturation: 1.0, brightness: 1.0, glow: 0.2, sweep: 0.15, vignette: 0.35,
             chroma: 0.0, grain: 0.03, particles: "fireflies".into(), amount: 120, size: 1.0,
             fall_speed: 1.0, wind: 0.2, color: "#ffe9a8".into(), lightning: 0.0,
@@ -308,9 +305,6 @@ chroma = 0.2
 saturation = 1.2
 
 [underwater]
-wave = 0.5
-wave_scale = 6.0
-ripple = 0.4
 saturation = 1.1
 particles = "dust"
 amount = 150
@@ -319,9 +313,7 @@ fall_speed = -0.3
 
 [psychedelic]
 hue = 0.6
-wave = 0.4
 chroma = 0.6
-ripple = 0.5
 glow = 0.4
 saturation = 1.6
 particles = "stars"
@@ -405,9 +397,6 @@ preset = "fireflies"
 # speed = 1.0          # global animation speed
 # zoom = 0.25          # slow zoom pulse        0..1
 # pan = 0.3            # slow drift             0..1
-# wave = 0.0           # wavy distortion        0..1
-# wave_scale = 8.0     # wave frequency         1..40
-# ripple = 0.0         # water ripple           0..1
 # heat = 0.0           # heat haze (bottom)     0..1
 # water = 0.5          # ponds ripple, sparkle  0..1
 # trees = 0.5          # trees sway in the wind 0..1
@@ -442,8 +431,6 @@ city = "Phnom Penh"          # or set latitude/longitude instead
 # latitude = 11.56
 # longitude = 104.92
 check_minutes = 30
-rain_distortion = 1.0       # wavy "rain on glass" in rain:  0 = off, 1 = as the look sets it
-storm_distortion = 1.0      # the same in a storm
 min_rain_mm_per_hour = 1.0  # lighter drizzle shows as cloudy (forecast models over-report drizzle)
 # The weather *now* comes from the nearest airport's report (real observations, free, every
 # 30-60 min); Open-Meteo's forecast is used when none is close enough or its report is old.
@@ -655,25 +642,8 @@ pub fn load_str(text: &str, dir: &Path, weather: Option<&WeatherNow>) -> Result<
             let f = |fx: &toml::Table, key: &str, d: f64| fx.get(key).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).unwrap_or(d);
             let amount = (f(&fx, "amount", 120.0) * k).max(40.0);
             let speed = f(&fx, "fall_speed", 1.0) * (0.6 + 0.4 * k);
-            let wave = f(&fx, "wave", 0.0) * k;
             fx.insert("amount".into(), toml::Value::Integer(amount as i64));
             fx.insert("fall_speed".into(), toml::Value::Float(speed));
-            fx.insert("wave".into(), toml::Value::Float(wave));
-        }
-        // [weather] rain_distortion / storm_distortion: how much the wavy "rain on glass"
-        // shows in that weather (0 = off). Other weather keeps its look as is.
-        let k = match now.cond {
-            "rain" => num("rain_distortion").or(num("distortion")).unwrap_or(1.0),
-            "storm" => num("storm_distortion").or(num("distortion")).unwrap_or(1.0),
-            _ => 1.0,
-        }
-        .clamp(0.0, 2.0);
-        if k != 1.0 {
-            for key in ["wave", "ripple", "heat"] {
-                if let Some(v) = fx.get(key).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64))) {
-                    fx.insert(key.into(), toml::Value::Float(v * k));
-                }
-            }
         }
     }
 
@@ -840,20 +810,18 @@ mod weather_look_tests {
     }
 
     #[test]
-    fn rain_look_wave_and_sweep_turn_off() {
+    fn rain_look_sweep_turns_off() {
         let rain = crate::weather::SIMS.iter().position(|s| *s == "rain").unwrap();
         let storm = crate::weather::SIMS.iter().position(|s| *s == "storm").unwrap();
-        let cfg = "preset = \"fireflies\"\n[presets.rain]\nwave = 0.0\nsweep = 0.0\n[presets.storm]\nwave = 0.0\nsweep = 0.0\n";
+        let cfg = "preset = \"fireflies\"
+[presets.rain]
+sweep = 0.0
+[presets.storm]
+sweep = 0.0
+";
         for sim in [rain, storm] {
             let e = fx(cfg, sim);
-            assert_eq!((e.wave, e.heat, e.ripple, e.sweep), (0.0, 0.0, 0.0, 0.0), "{}", crate::weather::SIMS[sim]);
-            // and the distortion sliders alone turn it off in the built-in looks
-            let e = fx("preset = \"fireflies\"
-[weather]
-rain_distortion = 0.0
-storm_distortion = 0.0
-", sim);
-            assert_eq!((e.wave, e.heat, e.ripple), (0.0, 0.0, 0.0), "{}", crate::weather::SIMS[sim]);
+            assert_eq!((e.heat, e.sweep), (0.0, 0.0), "{}", crate::weather::SIMS[sim]);
         }
     }
 
@@ -867,7 +835,7 @@ storm_distortion = 0.0
             let p = dir.join("wallpaper.toml");
             std::fs::write(&p, "preset = \"fireflies\"\n").unwrap();
             let e = super::load(&p, Some(&crate::weather::synth(sim, None, true))).unwrap().effects;
-            assert_eq!((e.wave, e.ripple, e.heat), (0.0, 0.0, 0.0), "{}", crate::weather::SIMS[sim]);
+            assert_eq!(e.heat, 0.0, "{}", crate::weather::SIMS[sim]);
         }
         // picked on the widget, rain blows hard and a storm harder still
         let wind = |name: &str| {
@@ -876,9 +844,5 @@ storm_distortion = 0.0
             super::load(&p, Some(&crate::weather::synth(sim, None, true))).unwrap().effects.wind.abs()
         };
         assert!(wind("rain") >= 1.3 && wind("storm") > wind("rain") && wind("clear") < 0.5, "rain {} storm {}", wind("rain"), wind("storm"));
-        let all: toml::Table = super::BUILTIN_PRESETS.parse().unwrap();
-        for name in ["calm", "rain", "storm", "sunny", "cloudy", "fog", "snowfall", "night"] {
-            assert!(all[name].get("wave").is_none() && all[name].get("ripple").is_none(), "{name}");
-        }
     }
 }

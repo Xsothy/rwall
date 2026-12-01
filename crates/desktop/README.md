@@ -186,8 +186,7 @@ preset = "fireflies"     # base effects preset (see Presets)
 |---|---|---|
 | `speed` | 0–3 | global animation speed |
 | `zoom`, `pan` | 0–1 | slow zoom pulse, slow drift |
-| `wave`, `wave_scale` | 0–1, 1–40 | wavy distortion of the whole picture |
-| `heat` | 0–1 | heat haze (fades in strong wind). `wave`, `wave_scale`, `ripple` still work in the file but are hidden from Settings, and no weather look uses them any more (rain shows as raindrop rings on the ponds); only the `underwater` and `psychedelic` presets do |
+| `heat` | 0–1 | heat haze (fades in strong wind) |
 | `water` | 0–1 | ponds and lakes in the picture ripple and sparkle (default 0.5) |
 | `trees` | 0–1 | tree crowns sway in the wind; gusts follow the real wind (default 0.5) |
 | `hue`, `saturation`, `brightness` | 0–1, 0–2, 0.3–1.7 | colour |

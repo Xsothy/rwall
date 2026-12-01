@@ -939,7 +939,6 @@ impl App {
             f.float(ui, "Glow (bloom)", &path("glow"), 0.0..=1.0, num("glow", 0.2), "");
             f.float(ui, "Light sweep", &path("sweep"), 0.0..=1.0, num("sweep", 0.15), "");
             f.float(ui, "Vignette", &path("vignette"), 0.0..=1.0, num("vignette", 0.35), "Darker edges.");
-            f.float(ui, "Wave", &path("wave"), 0.0..=1.0, num("wave", 0.0), "Wavy distortion, like rain on glass.");
             f.float(ui, "Lightning", &path("lightning"), 0.0..=1.0, num("lightning", 0.0), "Storm flashes.");
         });
         *changed |= f.changed;
@@ -1021,8 +1020,6 @@ fn page_weather(ui: &mut egui::Ui, f: &mut Form) {
         f.int(ui, "Airport within (km)", &["weather", "station_max_km"], 5..=200, 10, "Farther than this: use the forecast.");
         f.int(ui, "Report max age (min)", &["weather", "observation_max_minutes"], 10..=360, 90, "Older airport reports are ignored in favour of the forecast.");
         f.int(ui, "Check every (min)", &["weather", "check_minutes"], 5..=180, 30, "How often to fetch the weather.");
-        f.float(ui, "Rain distortion", &["weather", "rain_distortion"], 0.0..=2.0, 1.0, "Wavy rain-on-glass in rain. 0 turns it off.");
-        f.float(ui, "Storm distortion", &["weather", "storm_distortion"], 0.0..=2.0, 1.0, "Wavy rain-on-glass in a storm. 0 turns it off.");
         f.float(ui, "Rain at least (mm/h)", &["weather", "min_rain_mm_per_hour"], 0.0..=5.0, 1.0, "Lighter rain shows as cloudy.");
         f.choice(ui, "Try a look", &["weather", "simulate"], &strings(&crate::weather::SIMS), "live", "Force a weather look to preview it; live = the real weather.");
     });

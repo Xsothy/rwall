@@ -8,8 +8,8 @@ use crate::grade::Grade;
 pub struct Uniforms {
     res: [f32; 2],
     img: [f32; 2],
-    t: f32, zoom: f32, pan: f32, wave: f32,
-    wave_scale: f32, ripple: f32, heat: f32, hue: f32,
+    t: f32, zoom: f32, pan: f32, _p1: f32,
+    _p2: f32, _p3: f32, heat: f32, hue: f32,
     sat: f32, bright: f32, glow: f32, sweep: f32,
     vignette: f32, chroma: f32, grain: f32, ptype: f32,
     pcount: f32, psize: f32, pspeed: f32, wind: f32,
@@ -48,7 +48,7 @@ impl Uniforms {
         let [pr, pg, pb] = e.rgb();
         Self {
             res: [1.0, 1.0], img, t,
-            zoom: e.zoom, pan: e.pan, wave: e.wave, wave_scale: e.wave_scale, ripple: e.ripple,
+            zoom: e.zoom, pan: e.pan, _p1: 0.0, _p2: 0.0, _p3: 0.0,
             heat: e.heat, hue: e.hue, sat: e.saturation, bright: e.brightness, glow: e.glow,
             sweep: e.sweep, vignette: e.vignette, chroma: e.chroma, grain: e.grain,
             ptype: e.particle_kind() as f32, pcount: e.amount as f32, psize: e.size,

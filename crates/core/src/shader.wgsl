@@ -1,8 +1,8 @@
 // Must match `Uniforms` in gpu.rs (60 x f32).
 struct U {
   res: vec2f, img: vec2f,
-  t: f32, zoom: f32, pan: f32, wave: f32,
-  wave_scale: f32, ripple: f32, heat: f32, hue: f32,
+  t: f32, zoom: f32, pan: f32, _p1: f32,
+  _p2: f32, _p3: f32, heat: f32, hue: f32,
   sat: f32, bright: f32, glow: f32, sweep: f32,
   vignette: f32, chroma: f32, grain: f32, ptype: f32,
   pcount: f32, psize: f32, pspeed: f32, wind: f32,
@@ -129,11 +129,6 @@ fn hue_rot(c: vec3f, a: f32) -> vec3f {
   let over = 1.0 + 0.12 * u.zoom + 0.08 * u.pan;
   p /= over + 0.06 * u.zoom * sin(t * 0.25);
   p += u.pan * 0.035 * vec2f(sin(t * 0.11), cos(t * 0.087));
-  // distortion
-  p.x += u.wave * 0.012 * sin(p.y * u.wave_scale + t * 1.3);
-  p.y += u.wave * 0.008 * cos(p.x * u.wave_scale * 0.8 + t * 1.1);
-  let d = length(p * vec2f(ra, 1.0));
-  p += u.ripple * 0.012 * normalize(p + 1e-5) * sin(d * 40.0 - t * 3.0);
   // heat haze: strong wind breaks the shimmer up
   p.x += u.heat * 0.006 * sin(p.y * 90.0 + t * 6.0) * smoothstep(0.0, 0.5, uv.y) * (1.0 - smoothstep(0.3, 1.5, abs(u.nature.z)));
   p += 0.5;

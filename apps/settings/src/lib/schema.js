@@ -146,10 +146,6 @@ export function pages(snap, ui) {
           { type: 'text', path: ['weather', 'station'], label: 'Airport (ICAO code)', def: '', ph: 'Nearest airport', adv: true, help: 'Empty picks the nearest airport. A code like VDTI picks one; “off” uses the forecast only.' },
           I(['weather', 'station_max_km'], 'Airport within', 5, 200, 40, { unit: 'km', adv: true, help: 'If the airport is farther away, the forecast is used instead.' }),
         ]},
-        { title: 'Rain on glass', items: [
-          R(['weather', 'rain_distortion'], 'In rain', 0, 2, 0.05, 1, { unit: '×', help: 'The wavy distortion while it rains. 0 turns it off.' }),
-          R(['weather', 'storm_distortion'], 'In a storm', 0, 2, 0.05, 1, { unit: '×', help: 'The wavy distortion in a storm. 0 turns it off.' }),
-        ]},
         { title: 'Updates', items: [
           I(['weather', 'check_minutes'], 'Check every', 5, 180, 30, { unit: 'min', help: 'How often to fetch the weather.' }),
           I(['weather', 'observation_max_minutes'], 'Report max age', 10, 360, 90, { unit: 'min', adv: true, help: 'Older airport reports are ignored in favour of the forecast.' }),
@@ -176,7 +172,6 @@ export function pages(snap, ui) {
             R(lp('glow'), 'Glow', 0, 1, 0.01, num(eff, 'glow', 0.2), { adv: true }),
             R(lp('sweep'), 'Light sweep', 0, 1, 0.01, num(eff, 'sweep', 0.15), { adv: true }),
             R(lp('vignette'), 'Vignette', 0, 1, 0.01, num(eff, 'vignette', 0.35), { adv: true, help: 'Darker edges.' }),
-            R(lp('wave'), 'Wave', 0, 1, 0.01, num(eff, 'wave', 0), { adv: true, help: 'A wavy distortion, like rain on glass.' }),
             R(lp('heat'), 'Heat haze', 0, 1, 0.01, num(eff, 'heat', 0), { adv: true, help: 'A shimmer near the bottom.' }),
             R(lp('lightning'), 'Lightning', 0, 1, 0.01, num(eff, 'lightning', 0), { adv: true, help: 'Storm flashes.' }),
           ]},
