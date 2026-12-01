@@ -610,6 +610,78 @@ fn undo_reset(app: State<App>) -> Result<Value, String> {
     Ok(g.snapshot())
 }
 
+/// Settings backup: save the whole settings file somewhere else. Returns { saved: file name },
+/// or null when cancelled.
+#[tauri::command]
+async fn settings_export(app: State<'_, App>) -> Result<Value, String> {
+    let text = {
+        let mut g = app.inner.lock().unwrap();
+        g.reload_if_edited();
+        g.doc.to_string()
+    };
+    let picked = std::thread::spawn(|| {
+        rfd::FileDialog::new()
+            .set_title("Export settings")
+            .set_file_name("rwall-settings.toml")
+            .add_filter("RWall settings", &["toml"])
+            .save_file()
+    })
+    .join()
+    .unwrap_or(None);
+    let Some(dst) = picked else { return Ok(Value::Null) };
+    std::fs::write(&dst, text).map_err(|e| format!("Couldn't save {}: {e}", dst.display()))?;
+    let file = dst.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(json!({ "saved": file }))
+}
+
+/// Settings backup: load a settings file saved with Export. The current settings are kept as a
+/// backup first, so Undo brings them back. Returns a fresh snapshot plus `imported` =
+/// { missing: pictures it names that aren't on this PC }, or null when cancelled.
+#[tauri::command]
+async fn settings_import(app: State<'_, App>) -> Result<Value, String> {
+    let picked = std::thread::spawn(|| {
+        rfd::FileDialog::new().set_title("Import settings").add_filter("RWall settings", &["toml"]).pick_file()
+    })
+    .join()
+    .unwrap_or(None);
+    let Some(src) = picked else { return Ok(Value::Null) };
+    let text = std::fs::read_to_string(&src).map_err(|e| format!("Couldn't read {}: {e}", src.display()))?;
+    let doc: DocumentMut = text.parse().map_err(|_| "Not imported: this isn't an RWall settings file".to_string())?;
+    let mut g = app.inner.lock().unwrap();
+    let dir = g.path.parent().map(Path::to_path_buf).unwrap_or_default();
+    config::load_str(&text, &dir, None).map_err(|e| format!("Not imported: {e}"))?;
+    let bak = g.path.with_extension("toml.bak");
+    std::fs::copy(&g.path, &bak).map_err(|e| format!("Not imported: couldn't back up your settings ({e})"))?;
+    let missing = missing_pictures(&doc, &dir);
+    g.doc = doc;
+    g.save()?;
+    g.can_undo = true;
+    g.thumbs.clear();
+    let mut snap = g.snapshot();
+    snap["imported"] = json!({ "missing": missing });
+    Ok(snap)
+}
+
+/// How many pictures the settings name ([images] and every [scenes.*]) that aren't on this PC.
+fn missing_pictures(doc: &DocumentMut, dir: &Path) -> usize {
+    let mut tables = vec![];
+    if let Some(t) = doc.get("images").and_then(|i| i.as_table_like()) {
+        tables.push(t);
+    }
+    if let Some(sc) = doc.get("scenes").and_then(|i| i.as_table_like()) {
+        tables.extend(sc.iter().filter_map(|(_, v)| v.as_table_like()));
+    }
+    tables
+        .iter()
+        .flat_map(|t| t.iter().filter_map(|(_, v)| v.as_str().map(str::to_string)).collect::<Vec<_>>())
+        .filter(|p| Path::new(p).extension().is_some())
+        .filter(|p| {
+            let p = Path::new(p);
+            !(if p.is_absolute() { p.to_path_buf() } else { dir.join(p) }).exists()
+        })
+        .count()
+}
+
 /// The page to open on, from `rwall.exe --settings <page>`.
 #[tauri::command]
 fn start_page(app: State<App>) -> Option<String> {
@@ -724,7 +796,7 @@ fn main() {
     tauri::Builder::default()
         .manage(app)
         .invoke_handler(tauri::generate_handler![
-            snapshot, status, set_value, unset_value, scene, pick, thumb, horizon, prompts, wallpaper, set_startup, reset_all, undo_reset, start_page,
+            snapshot, status, set_value, unset_value, scene, pick, thumb, horizon, prompts, wallpaper, set_startup, reset_all, undo_reset, start_page, settings_export, settings_import,
             import_widget, remove_widget, open_widgets_folder,
             updates::update_status, updates::update_check, updates::update_later, updates::update_skip, updates::update_set_check,
             updates::update_install, updates::update_cancel, updates::update_now_requested, updates::open_link,
@@ -733,6 +805,26 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("rwall settings");
+}
+
+#[cfg(test)]
+mod backup_tests {
+    #[test]
+    fn missing_pictures_counted() {
+        let dir = std::env::temp_dir().join(format!("rwall-backup-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("day.png"), b"x").unwrap();
+        let doc: toml_edit::DocumentMut = "[images]
+scene = \"Home\"
+day = \"day.png\"
+night = \"C:\\nope\\night.png\"
+[scenes.Home]
+day = \"gone.jpg\"
+mask = \"day.png\"
+".parse().unwrap();
+        assert_eq!(super::missing_pictures(&doc, &dir), 2);
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
 
 #[cfg(test)]

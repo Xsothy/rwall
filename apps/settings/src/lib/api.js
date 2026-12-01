@@ -18,9 +18,9 @@ const mockEmit = (name, payload) => (mockListeners[name] || []).forEach((f) => f
 
 // ---------------- browser stand-in ----------------
 const PRESETS = ['calm', 'sunny', 'night', 'cloudy', 'rain', 'storm', 'fog', 'snowfall', 'fireflies', 'dreamy'];
-const FX = { speed: 1, zoom: 0.25, pan: 0.3, wave: 0, wave_scale: 8, ripple: 0, heat: 0, hue: 0, saturation: 1, brightness: 1, glow: 0.2, sweep: 0.15, vignette: 0.35, chroma: 0, grain: 0.03, particles: 'fireflies', amount: 120, size: 1, fall_speed: 1, wind: 0.2, color: '#ffe9a8', lightning: 0, water: 0.5, trees: 0.5, pixel_rows: 270 };
+const FX = { speed: 1, zoom: 0.25, pan: 0.3, heat: 0, hue: 0, saturation: 1, brightness: 1, glow: 0.2, sweep: 0.15, vignette: 0.35, chroma: 0, grain: 0.03, particles: 'fireflies', amount: 120, size: 1, fall_speed: 1, wind: 0.2, color: '#ffe9a8', lightning: 0, water: 0.5, trees: 0.5, pixel_rows: 270 };
 const LOOKS = [['clear_day', 'Clear day', 'sunny', 'clear'], ['clear_night', 'Clear night', 'night', 'clear'], ['cloudy', 'Cloudy', 'cloudy', 'cloudy'], ['rain', 'Rain', 'rain', 'rain'], ['storm', 'Storm', 'storm', 'storm'], ['fog', 'Fog', 'fog', 'fog'], ['snow', 'Snow', 'snowfall', 'snow']];
-const LOOK_FX = { rain: { particles: 'rain', amount: 900, fall_speed: 2.2, color: '#cfe3ff', saturation: 0.85, wave: 0.15 }, storm: { particles: 'rain', amount: 1600, lightning: 0.6, saturation: 0.7 }, snowfall: { particles: 'snow', amount: 600 }, cloudy: { particles: 'none', saturation: 0.9 }, fog: { particles: 'dust', saturation: 0.7 }, night: { particles: 'fireflies' }, sunny: { particles: 'dust', amount: 60 } };
+const LOOK_FX = { rain: { particles: 'rain', amount: 900, fall_speed: 2.2, color: '#cfe3ff', saturation: 0.85 }, storm: { particles: 'rain', amount: 1600, lightning: 0.6, saturation: 0.7 }, snowfall: { particles: 'snow', amount: 600 }, cloudy: { particles: 'none', saturation: 0.9 }, fog: { particles: 'dust', saturation: 0.7 }, night: { particles: 'fireflies' }, sunny: { particles: 'dust', amount: 60 } };
 const MOMENTS = [['night', '#ffffff', 0, 1, 1, 1], ['blue_dawn', '#5f7cd0', 0.55, 0.8, 0.95, 0.8], ['sunrise', '#ff9f80', 0.6, 0.95, 1.02, 1.1], ['morning', '#ffe8c8', 0.2, 1, 1, 1.05], ['midday', '#ffffff', 0, 1, 1, 1], ['golden', '#ff9a3c', 0.65, 1, 1.08, 1.25], ['sunset', '#ff5a2a', 0.75, 0.85, 1.08, 1.2], ['blue_dusk', '#6a58b8', 0.6, 0.72, 0.95, 0.85]];
 const TONES = [['cloudy', -15, -90, 95, 60, 30], ['rain', -25, -100, 100, 60, 25], ['storm', -35, -100, 100, 60, 30], ['fog', 0, -30, 60, 60, 50], ['snow', 10, 0, 50, 60, 50]];
 const DEFAULT_IDEA = 'a cosy cottage in a forest clearing with two small ponds, a stone path and a little waterfall';
@@ -125,6 +125,8 @@ async function mock(cmd, a) {
     }
     case 'wallpaper': M.running = a.action !== 'stop'; return null;
     case 'set_startup': M.startup = a.on; return a.on;
+    case 'settings_export': return { saved: 'rwall-settings.toml' };
+    case 'settings_import': return { ...snap(), can_undo: true, imported: { missing: 1 } };
     case 'reset_all': M.doc = { images: {} }; return { ...snap(), can_undo: true };
     case 'undo_reset': return snap();
     // updates: an example where 0.9.0 is out
