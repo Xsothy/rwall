@@ -9,17 +9,22 @@
 //! (0.5 at the shore, 1 in open water).
 //!
 //! Lapping lines: magenta strokes painted on the water say where the light dashes go (the
-//! water under them still ripples). Off the falls, green carries them: 0..LINE_MAX = how
-//! strongly a spot is on a painted line. A mask with no magenta at all keeps the old way,
-//! dashes a little off every shore: green = 255 there.
+//! water under them still ripples). Off the falls, green carries them: 0 = off a line,
+//! 1..=LINE_MAX = on a painted line, its width in work pixels times LINE_SCALE. The paint
+//! sets the perspective: a thick stroke near the viewer draws thick, long dashes, a thin one
+//! far away thin, short ones. A mask with no magenta at all keeps the old way, dashes a
+//! little off every shore: green = 255 there.
 use image::{Rgba, RgbaImage};
 
 /// Work width: plenty for soft edges, small on the GPU.
 const W: u32 = 640;
 
-/// Green, off the falls, for "on a painted lapping line" (scaled 0..this); 255 = no lines
-/// painted, dashes along every shore. Keep in step with shader.wgsl.
+/// Green, off the falls, on a painted lapping line: its width in work pixels times
+/// LINE_SCALE, at most this; 255 = no lines painted, dashes along every shore. Keep in step
+/// with shader.wgsl.
 pub const LINE_MAX: u8 = 153;
+/// Green steps per work pixel of line width (so up to ~9.5 work pixels).
+pub const LINE_SCALE: f32 = 16.0;
 
 /// `img` is the mask already cropped like the pictures. Pure red = water, cyan = waterfalls;
 /// white, yellow and grey stay still, so an outline or a stray highlight does nothing.
@@ -35,23 +40,32 @@ pub fn from_painted(img: &RgbaImage) -> RgbaImage {
         let fall = (g.min(b) - r).clamp(0, 255) as u8;
         *o = Rgba([water, 0, fall, 255]);
     }
-    // lapping lines: the strongest magenta under each work pixel, so a thin stroke survives
-    // the shrink, then softened so a line is strongest along its middle
+    // lapping lines: how wide the stroke is at each magenta pixel (its shortest run across:
+    // along the row, the column or a diagonal), the widest under each work pixel, so a thin
+    // stroke survives the shrink. Not blurred: the shader reads it pixel for pixel.
+    let (iw, ih) = (img.width().max(1), img.height().max(1));
+    let on = |x: u32, y: u32| {
+        let p = img.get_pixel(x, y);
+        p[0].min(p[2]) as i32 - p[1] as i32 > 128
+    };
+    let widths = stroke_widths(iw, ih, on);
     let mut line = image::GrayImage::new(W, h);
-    let (iw, ih) = (img.width().max(1) as u64, img.height().max(1) as u64);
-    for (x, y, p) in img.enumerate_pixels() {
-        let v = (p[0].min(p[2]) as i32 - p[1] as i32).clamp(0, 255) as u8;
-        if v > 0 {
-            let (lx, ly) = ((x as u64 * W as u64 / iw) as u32, (y as u64 * h as u64 / ih) as u32);
-            let l = line.get_pixel_mut(lx.min(W - 1), ly.min(h - 1));
-            l[0] = l[0].max(v);
+    let k = W as f32 / iw as f32; // work pixels per mask pixel
+    for y in 0..ih {
+        for x in 0..iw {
+            let wpx = widths[(y * iw + x) as usize];
+            if wpx > 0.0 {
+                let v = (wpx * k * LINE_SCALE).round().clamp(1.0, LINE_MAX as f32) as u8;
+                let (lx, ly) = ((x as u64 * W as u64 / iw as u64) as u32, (y as u64 * h as u64 / ih as u64) as u32);
+                let l = line.get_pixel_mut(lx.min(W - 1), ly.min(h - 1));
+                l[0] = l[0].max(v);
+            }
         }
     }
-    let lines = line.pixels().any(|l| l[0] > 128);
-    let line = image::imageops::blur(&line, 0.8);
+    let lines = line.pixels().any(|l| l[0] > 0);
     let mut out = image::imageops::blur(&out, 0.8);
     for (o, l) in out.pixels_mut().zip(line.pixels()) {
-        o[1] = if lines { (l[0] as u32 * LINE_MAX as u32 / 255) as u8 } else { 255 };
+        o[1] = if lines { l[0] } else { 255 };
     }
     // water depth: 0.5 at the shore rising to 1 a few art pixels in (alpha) -> lapping lines a
     // fixed distance off the shore, bigger row wobble in deep water
@@ -80,6 +94,46 @@ pub fn from_painted(img: &RgbaImage) -> RgbaImage {
         }
     }
     out
+}
+
+/// For each pixel where `on` holds, the width of the stroke there in pixels: the shortest of
+/// its runs along the row, the column and both diagonals (a diagonal step counts sqrt 2).
+/// 0 off the stroke.
+fn stroke_widths(w: u32, h: u32, on: impl Fn(u32, u32) -> bool) -> Vec<f32> {
+    let (w, h) = (w as i64, h as i64);
+    let n = (w * h) as usize;
+    let mask: Vec<bool> = (0..n as i64).map(|i| on((i % w) as u32, (i / w) as u32)).collect();
+    let mut best = vec![f32::MAX; n];
+    for (dx, dy, step) in [(1i64, 0i64, 1.0f32), (0, 1, 1.0), (1, 1, std::f32::consts::SQRT_2), (1, -1, std::f32::consts::SQRT_2)] {
+        let mut done = vec![false; n];
+        for y in 0..h {
+            for x in 0..w {
+                let i = (y * w + x) as usize;
+                if !mask[i] || done[i] {
+                    continue;
+                }
+                // walk back to the start of this run, then forward to its end
+                let (mut sx, mut sy) = (x, y);
+                while sx - dx >= 0 && sx - dx < w && sy - dy >= 0 && sy - dy < h && mask[((sy - dy) * w + sx - dx) as usize] {
+                    sx -= dx;
+                    sy -= dy;
+                }
+                let mut run = Vec::new();
+                let (mut cx, mut cy) = (sx, sy);
+                while cx >= 0 && cx < w && cy >= 0 && cy < h && mask[(cy * w + cx) as usize] {
+                    run.push((cy * w + cx) as usize);
+                    cx += dx;
+                    cy += dy;
+                }
+                let len = run.len() as f32 * step;
+                for j in run {
+                    done[j] = true;
+                    best[j] = best[j].min(len);
+                }
+            }
+        }
+    }
+    best.into_iter().zip(mask).map(|(b, m)| if m { b } else { 0.0 }).collect()
 }
 
 /// Prompt for an AI image generator, with the scene's Day picture attached.
@@ -129,9 +183,22 @@ mod tests {
         let m = super::from_painted(&img);
         let at = |y: u32| *m.get_pixel(320, y * m.height() / 200);
         assert!(at(100)[0] > 240, "magenta is water");
-        assert!(at(100)[1] > super::LINE_MAX - 10 && at(100)[1] <= super::LINE_MAX, "on the line: {}", at(100)[1]);
+        // 10 mask px wide = 10 work px (the mask is 640 wide)
+        assert!((155..=165).contains(&(at(100)[1] as u32)) || at(100)[1] == super::LINE_MAX, "on the line: {}", at(100)[1]);
         assert!(at(20)[1] == 0 && at(180)[1] == 0, "off the line: {} {}", at(20)[1], at(180)[1]);
         assert!(at(20)[0] > 240, "red is still water");
+    }
+
+    /// The paint sets the perspective: a thin stroke reads thinner than a thick one.
+    #[test]
+    fn line_width_from_paint() {
+        let img = RgbaImage::from_fn(640, 200, |_, y| {
+            if (40..42).contains(&y) || (140..146).contains(&y) { Rgba([255, 0, 255, 255]) } else { Rgba([255, 0, 0, 255]) }
+        });
+        let m = super::from_painted(&img);
+        let g = |y: u32| m.get_pixel(320, y * m.height() / 200)[1];
+        assert_eq!(g(41), 32, "2 px stroke");
+        assert_eq!(g(143), 96, "6 px stroke");
     }
 
     /// Down a waterfall the position runs 0 at the lip to 1 at the base; one cut by the
