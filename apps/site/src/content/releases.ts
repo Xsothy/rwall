@@ -13,6 +13,32 @@ import type { Release } from './types'
 
 export const releases: Release[] = [
   {
+    version: '0.9.2',
+    date: '2026-12-01',
+    title: '🌊 RWall 0.9.2 — Paint your own wave lines',
+    file: 'rwall-setup-0.9.2.exe',
+    sizeBytes: 0, // filled by: node scripts/release.mjs prepare
+    sha256: '', // filled by: node scripts/release.mjs prepare
+    // Written by Claude for the owner (from the 0.9.2 work); change the words as you like.
+    installNote:
+      'Already on 0.8.0 or newer? RWall offers this update by itself: click **Update now**. Or run `rwall-setup-0.9.2.exe` over your current RWall. It keeps all your settings and pictures.',
+    kickstart: [
+      'Open your mask picture in any paint app and draw thin pure magenta (#FF00FF) lines on the red water, a little off the shore.',
+      'Settings → **Pictures**: choose that mask. The small wave dashes now run only along your lines, thinner and shorter toward the top of the picture.',
+      'No magenta in your mask? Nothing changes: the dashes still run along every shore.',
+    ],
+    sections: [
+      {
+        heading: '✨ New',
+        items: [
+          '🌊 Paint magenta lines on the water in your mask, and the little wave dashes follow them',
+          '📐 The lines get thinner and the dashes shorter toward the top, so far water looks far away',
+          '🖼 Masks without magenta work just like before',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.9.1',
     date: '2026-11-28',
     title: '🧭 RWall 0.9.1 — A simpler Settings window',
