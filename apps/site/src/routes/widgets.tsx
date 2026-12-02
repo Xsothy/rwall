@@ -4,8 +4,9 @@ import { AddToRwall, AddToRwallNote } from '../components/AddToRwall'
 import { DownloadButton } from '../components/DownloadButton'
 import { Heading } from '../components/Heading'
 import { Inline } from '../components/Inline'
-import type { Widget, WidgetSetting } from '../content/types'
+import type { Addon, Widget, WidgetSetting } from '../content/types'
 import {
+  addons,
   buildCommands,
   enableToml,
   folderLayout,
@@ -108,6 +109,50 @@ function WidgetCard({ w, first }: { w: Widget; first: boolean }) {
   )
 }
 
+// The piano: an add-on (catalog `addons`), not a wasm widget. RWall 0.9.4 adds it from Get more;
+// rwall:// links only know themes and widgets, so there is no "Add to RWall" button.
+function AddonCard({ a }: { a: Addon }) {
+  return (
+    <article className="card widget-card" aria-labelledby={`a-${a.id}`}>
+      <header className="widget-head">
+        <div>
+          <Heading level={3} id={`a-${a.id}`} label={a.name}>
+            {a.name}
+          </Heading>
+          <p className="meta">
+            Version {a.version} · by {a.author}
+            <span className="chip">add-on</span>
+            <span className="chip">needs RWall {a.minVersion}</span>
+          </p>
+        </div>
+        <div className="widget-get">
+          <div className="try-add">
+            <DownloadButton file={a.file} sizeBytes={a.sizeBytes} label="Download the notes" />
+          </div>
+        </div>
+      </header>
+      <p>{a.description}</p>
+      <ol className="plain-steps">
+        <li>
+          Open <b>rwall Settings</b> → <b>Get more</b> → <b>Widgets</b> and click <b>Add</b> on <b>Piano</b>.
+        </li>
+        <li>
+          RWall downloads its recorded notes, checks them, and puts the piano at the bottom of your desktop.
+        </li>
+        <li>
+          Click the <b>♪ Piano</b> tab (or press <b>Ctrl+Alt+P</b>) to play. Its settings are in Settings → Widgets →{' '}
+          <b>Piano</b>.
+        </li>
+      </ol>
+      <p className="note">
+        Had RWall before 0.9.4? You already have the piano: updating keeps it. The download is only for adding the
+        notes by hand: unzip it into a <code>piano-samples</code> folder next to <code>rwall.exe</code>, then switch on{' '}
+        <b>Show the piano tab</b>.
+      </p>
+    </article>
+  )
+}
+
 function Widgets() {
   return (
     <div className="wrap page narrow-ish">
@@ -151,8 +196,11 @@ function Widgets() {
         <Heading level={2} id="list" label="Widgets">
           Widgets
         </Heading>
-        {widgets.length ? (
+        {widgets.length || addons.length ? (
           <div className="widget-list">
+            {addons.map((a) => (
+              <AddonCard key={a.id} a={a} />
+            ))}
             {widgets.map((w, i) => (
               <WidgetCard key={w.id} w={w} first={i === 0} />
             ))}
