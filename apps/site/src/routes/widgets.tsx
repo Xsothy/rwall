@@ -42,123 +42,141 @@ function showDefault(s: WidgetSetting) {
   return s.default === '' ? '(empty)' : s.default
 }
 
-function WidgetCard({ w, first }: { w: Widget; first: boolean }) {
+function SettingsTable({ w }: { w: Widget }) {
   return (
-    <article className="card widget-card" aria-labelledby={`w-${w.id}`}>
-      <header className="widget-head">
-        <div>
-          <Heading level={3} id={`w-${w.id}`} label={w.name}>
-            {w.name}
-          </Heading>
-          <p className="meta">
-            Version {w.version} · by {w.author}
-            {first ? <span className="chip">the first widget</span> : null}
-            {w.bundled ? <span className="chip">comes with RWall</span> : null}
-            {w.draggable ? <span className="chip">draggable</span> : null}
-          </p>
-        </div>
-        <div className="widget-get">
-          <div className="try-add">
-            <AddToRwall kind="widget" id={w.id} file={w.file} />
-            <DownloadButton file={w.file} sizeBytes={w.sizeBytes} label="Download widget pack" />
-          </div>
-          <AddToRwallNote />
-        </div>
-      </header>
-      <p>{w.description}</p>
-      {w.bundled ? (
-        <p>
-          The RWall installer puts it in RWall's widgets folder, with its source as an example, so there is nothing to
-          download: switch on <b>Show it</b> on its card in <b>rwall Settings</b> → <b>Widgets</b>. The pack is for
-          sharing it, or for putting it back after removing it.
-        </p>
-      ) : null}
-      {w.settings.length ? (
-        <>
-          <p className="widget-sub">Its settings (on its card in Settings → Widgets)</p>
-          <div className="table-wrap">
-            <table className="settings-table">
-              <thead>
-                <tr>
-                  <th scope="col">Setting</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Default</th>
-                </tr>
-              </thead>
-              <tbody>
-                {w.settings.map((s) => (
-                  <tr key={s.key}>
-                    <th scope="row">
-                      <b>{s.label}</b> <code>{s.key}</code>
-                      {s.help ? <small>{s.help}</small> : null}
-                    </th>
-                    <td data-label="Type">{TYPE_LABEL[s.type]}</td>
-                    <td data-label="Default">{typeof s.default === 'string' && s.default ? <code>{s.default}</code> : showDefault(s)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      ) : null}
+    <details className="tile-more">
+      <summary>Its settings ({w.settings.length})</summary>
+      <div className="table-wrap">
+        <table className="settings-table">
+          <thead>
+            <tr>
+              <th scope="col">Setting</th>
+              <th scope="col">Type</th>
+              <th scope="col">Default</th>
+            </tr>
+          </thead>
+          <tbody>
+            {w.settings.map((s) => (
+              <tr key={s.key}>
+                <th scope="row">
+                  <b>{s.label}</b> <code>{s.key}</code>
+                  {s.help ? <small>{s.help}</small> : null}
+                </th>
+                <td data-label="Type">{TYPE_LABEL[s.type]}</td>
+                <td data-label="Default">{typeof s.default === 'string' && s.default ? <code>{s.default}</code> : showDefault(s)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="note">
-        The pack holds the widget's folder (<code>{w.id}/</code>) with <code>widget.toml</code>, <code>widget.wasm</code>{' '}
-        and its source.
+        On its card in Settings → Widgets → Your widgets. The pack holds the widget's folder (<code>{w.id}/</code>)
+        with <code>widget.toml</code>, <code>widget.wasm</code> and its source.
       </p>
+    </details>
+  )
+}
+
+function Thumb({ src, name }: { src: string; name: string }) {
+  return (
+    <div className="theme-thumb widget-thumb">
+      <img src={src} alt={`${name} in RWall`} loading="lazy" decoding="async" />
+    </div>
+  )
+}
+
+/** A widget, as a card like the themes' (picture, name, what it does, add / download). */
+function WidgetTile({ w }: { w: Widget }) {
+  return (
+    <article className="card theme-card" aria-labelledby={`w-${w.id}`}>
+      <Thumb src={w.thumb ?? "/media/features/settings-widgets.webp"} name={w.name} />
+      <div className="theme-body">
+        <h3 id={`w-${w.id}`}>{w.name}</h3>
+        <p className="meta">
+          v{w.version} · by {w.author} · widget{w.draggable ? ' · draggable' : ''}
+        </p>
+        <p>{w.description}</p>
+        <div className="theme-actions">
+          <AddToRwall kind="widget" id={w.id} file={w.file} />
+          <DownloadButton file={w.file} sizeBytes={w.sizeBytes} label="Download pack" />
+        </div>
+        <AddToRwallNote />
+        {w.settings.length ? <SettingsTable w={w} /> : null}
+      </div>
     </article>
   )
 }
 
 // The piano: an add-on (catalog `addons`), not a wasm widget. RWall 0.9.4 adds it from Get more;
 // rwall:// links only know themes and widgets, so there is no "Add to RWall" button.
-function AddonCard({ a }: { a: Addon }) {
+function AddonTile({ a }: { a: Addon }) {
   return (
-    <article className="card widget-card" aria-labelledby={`a-${a.id}`}>
-      <header className="widget-head">
-        <div>
-          <Heading level={3} id={`a-${a.id}`} label={a.name}>
-            {a.name}
-          </Heading>
-          <p className="meta">
-            Version {a.version} · by {a.author}
-            <span className="chip">add-on</span>
-            <span className="chip">needs RWall {a.minVersion}</span>
+    <article className="card theme-card" aria-labelledby={`a-${a.id}`}>
+      <Thumb src={a.thumb} name={a.name} />
+      <div className="theme-body">
+        <h3 id={`a-${a.id}`}>{a.name}</h3>
+        <p className="meta">
+          v{a.version} · by {a.author} · add-on · needs RWall {a.minVersion}
+        </p>
+        <p>{a.description}</p>
+        <p>
+          Add it in <b>rwall Settings</b> → <b>Get more</b> → <b>Widgets</b> → <b>Add</b>. Then click the{' '}
+          <b>♪ Piano</b> tab at the bottom of the desktop (or press <b>Ctrl+Alt+P</b>).
+        </p>
+        <div className="theme-actions">
+          <DownloadButton file={a.file} sizeBytes={a.sizeBytes} label="Download the notes" />
+        </div>
+        <details className="tile-more">
+          <summary>Had RWall before 0.9.4?</summary>
+          <p className="note">
+            You already have the piano: updating keeps it. The download is only for adding the notes by hand: unzip it
+            into a <code>piano-samples</code> folder next to <code>rwall.exe</code>, then switch on{' '}
+            <b>Show the piano tab</b> in Settings → Widgets → Piano.
           </p>
-        </div>
-        <div className="widget-get">
-          <div className="try-add">
-            <DownloadButton file={a.file} sizeBytes={a.sizeBytes} label="Download the notes" />
-          </div>
-        </div>
-      </header>
-      <p>{a.description}</p>
-      <ol className="plain-steps">
-        <li>
-          Open <b>rwall Settings</b> → <b>Get more</b> → <b>Widgets</b> and click <b>Add</b> on <b>Piano</b>.
-        </li>
-        <li>
-          RWall downloads its recorded notes, checks them, and puts the piano at the bottom of your desktop.
-        </li>
-        <li>
-          Click the <b>♪ Piano</b> tab (or press <b>Ctrl+Alt+P</b>) to play. Its settings are in Settings → Widgets →{' '}
-          <b>Piano</b>.
-        </li>
-      </ol>
-      <p className="note">
-        Had RWall before 0.9.4? You already have the piano: updating keeps it. The download is only for adding the
-        notes by hand: unzip it into a <code>piano-samples</code> folder next to <code>rwall.exe</code>, then switch on{' '}
-        <b>Show the piano tab</b>.
-      </p>
+        </details>
+      </div>
     </article>
   )
 }
 
 function Widgets() {
+  const count = widgets.length + addons.length
   return (
-    <div className="wrap page narrow-ish">
+    <div className="wrap page">
       <header className="page-head">
-        <h1>Widgets</h1>
+        <p className="eyebrow">Widgets</p>
+        <h1>Small extras on your desktop.</h1>
         <p className="lede">{widgetIntro}</p>
+        <p>
+          Nothing is pre-installed since{' '}
+          <Link to="/releases/$version" params={{ version: '0.9.4' }}>
+            RWall 0.9.4
+          </Link>
+          : add only the ones you want. <a href="#import">How to add a widget</a> · <a href="#make">Make your own</a>
+        </p>
+      </header>
+
+      {count ? (
+        <div className="grid themes">
+          {addons.map((a) => (
+            <div key={a.id} id={`a-${a.id}-card`}>
+              <AddonTile a={a} />
+            </div>
+          ))}
+          {widgets.map((w) => (
+            <div key={w.id} id={`w-${w.id}-card`}>
+              <WidgetTile w={w} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="empty">Widgets are on their way.</p>
+      )}
+
+      <section aria-labelledby="what">
+        <Heading level={2} id="what" label="What a widget is">
+          What a widget is
+        </Heading>
         {widgetWhat.map((p, i) => (
           <p key={i}>
             <Inline text={p} />
@@ -169,19 +187,18 @@ function Widgets() {
           <Link to="/releases/$version" params={{ version: widgetsSince }}>
             RWall {widgetsSince}
           </Link>
-          .
+          . The piano is not a sandboxed widget but part of RWall itself: what you add is its recorded notes.
         </p>
-        <p>
-          Since <Link to="/releases/$version" params={{ version: '0.9.4' }}>RWall 0.9.4</Link> nothing is
-          pre-installed: add the <b>Clock</b> and the <b>Piano</b> (with its recorded notes) in <b>rwall Settings</b> →{' '}
-          <b>Get more</b> → <b>Widgets</b>, only if you want them.
-        </p>
-      </header>
+      </section>
 
       <section aria-labelledby="import">
         <Heading level={2} id="import" label="Add widgets">
           Add widgets
         </Heading>
+        <p>
+          The easy way: <b>rwall Settings</b> → <b>Get more</b> → <b>Widgets</b>, or <b>Add to RWall</b> on a card
+          above. From a .zip or a folder:
+        </p>
         <ol className="plain-steps">
           {importSteps.map((s, i) => (
             <li key={i}>
@@ -190,24 +207,6 @@ function Widgets() {
           ))}
         </ol>
         <CodeBlock code={enableToml} />
-      </section>
-
-      <section aria-labelledby="list">
-        <Heading level={2} id="list" label="Widgets">
-          Widgets
-        </Heading>
-        {widgets.length || addons.length ? (
-          <div className="widget-list">
-            {addons.map((a) => (
-              <AddonCard key={a.id} a={a} />
-            ))}
-            {widgets.map((w, i) => (
-              <WidgetCard key={w.id} w={w} first={i === 0} />
-            ))}
-          </div>
-        ) : (
-          <p className="empty">Widgets are on their way.</p>
-        )}
       </section>
 
       <section aria-labelledby="make">

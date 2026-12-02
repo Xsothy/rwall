@@ -863,3 +863,11 @@ a.plain:hover { color: var(--sun-text); }
 .unsigned-help li { margin: 4px 0; }
 .unsigned-help .hash { display: block; margin-top: 4px; font-size: 11.5px; overflow-wrap: anywhere; }
 .hero-cta .unsigned-help { margin-top: 10px; }
+
+/* ---------- widgets (cards like the themes') ---------- */
+.widget-thumb { aspect-ratio: 16 / 10; overflow: hidden; }
+.widget-thumb img { object-position: top center; }
+.theme-body .tile-more { border-top: 1px solid var(--line); padding-top: 8px; }
+.theme-body .tile-more summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.theme-body .tile-more .table-wrap { margin-top: 10px; }
+.theme-body .tile-more .note { margin-top: 8px; }
