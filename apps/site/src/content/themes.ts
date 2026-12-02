@@ -50,7 +50,7 @@ export const themes: Theme[] = [
   {
     id: 'enchanted-forest',
     name: 'Enchanted forest',
-    version: '1.1.1',
+    version: '1.1.2',
     author: 'RWall', // TODO(owner): author name
     hasMask: true,
     thumbs: thumbs('enchanted-forest'),
@@ -58,10 +58,9 @@ export const themes: Theme[] = [
     thumbHeight: 540,
     width: 1672,
     height: 941,
-    file: 'rwall-theme-enchanted-forest-1.1.1.zip',
-    sizeBytes: 15469160,
-    sha256: '44383e09f8f164c8fec1643ed4ba9cedcec98c33505be71101a1e0822226207d',
-    sha256: '44383e09f8f164c8fec1643ed4ba9cedcec98c33505be71101a1e0822226207d',
+    file: 'rwall-theme-enchanted-forest-1.1.2.zip',
+    sizeBytes: 14274707,
+    sha256: '9637b76077ad56211fbf60ad755a430923aa3fe2e21b7009eddb7a0a8ebae1cf',
     blurb: 'Four PNG pictures, one per time of day, with a mask so the trees, bushes, stream and waterfall move.',
     pending: 'Owner still has to choose the plain pictures or the AI-enhanced (Picsart) versions.',
   },

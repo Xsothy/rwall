@@ -69,13 +69,13 @@ const THEMES = [
     id: 'enchanted-forest',
     name: 'Enchanted forest',
     // 1.1.0: adds the mask (1672x941, the same size as the pictures)
-    version: '1.1.1', // 1.1.1: magenta lapping lines (mask-lines), needs RWall 0.9.2
+    version: '1.1.2', // 1.1.2: new aligned mask (mask-v1-lines); 1.1.1: magenta lapping lines, needs RWall 0.9.2
     pending: 'Owner still has to choose the plain pictures or the AI-enhanced (Picsart) ones.',
     sources: {
       ...Object.fromEntries(
         SLOTS.map((s) => [s, home('Pictures', 'enchanted-forest', `enchanted-forest-${s}${ENCHANTED_FOREST_VARIANT}.png`)]),
       ),
-      mask: home('Pictures', 'enchanted-forest', 'mask-lines.png'),
+      mask: home('Pictures', 'enchanted-forest', 'mask-v1-lines.png'),
     },
   },
   {

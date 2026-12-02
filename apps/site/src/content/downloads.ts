@@ -70,7 +70,7 @@ const table: Record<string, Entry> = Object.fromEntries([
   addon('piano', '1.0.0'),
   themePack('retro', '1.0.0'),
   themePack('turquoise-lake-sanctuary', '1.0.1'),
-  themePack('enchanted-forest', '1.1.1'),
+  themePack('enchanted-forest', '1.1.2'),
   themePack('cozy-medieval-countryside-village', '1.0.1'),
   themePack('japanese-countryside-homestead', '1.0.2'),
   themePack('canal-market-district', '1.0.4'),
