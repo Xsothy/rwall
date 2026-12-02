@@ -1,7 +1,8 @@
 // RWall site usage collector. Accepts POST /api/e (behind nginx) and inserts one row per event.
 // Only fixed, validated fields are stored; the IP address and user agent are never written.
 //
-//   PORT       default 8177 (listens on 127.0.0.1 only)
+//   PORT       default 8177
+//   HOST       default 127.0.0.1 (set 0.0.0.0 in a container)
 //   PGHOST     default /var/run/postgresql (peer auth as the OS user)
 //   PGDATABASE default rwall_stats
 
@@ -10,6 +11,7 @@ import { db, pool } from './db.ts'
 import { EVENT_TYPES, events, type NewEvent } from './schema.ts'
 
 const PORT = Number(process.env.PORT ?? 8177)
+const LISTEN = process.env.HOST || '127.0.0.1'
 
 const TYPES = new Set<string>(EVENT_TYPES)
 const SLOTS = new Set(['dawn', 'day', 'dusk', 'night', 'mask'])
@@ -99,6 +101,6 @@ const server = http.createServer((req, res) => {
 })
 
 server.requestTimeout = 5000
-server.listen(PORT, '127.0.0.1', () => console.log(`rwall-stats on 127.0.0.1:${PORT}`))
+server.listen(PORT, LISTEN, () => console.log(`rwall-stats on ${LISTEN}:${PORT}`))
 for (const sig of ['SIGTERM', 'SIGINT'] as const)
   process.on(sig, () => server.close(() => void pool.end().then(() => process.exit(0))))

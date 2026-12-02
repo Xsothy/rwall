@@ -1,0 +1,16 @@
+# Docker context for apps/site/Dockerfile (repo root). Keep the 30 GB target/ and local builds out.
+.git
+**/target
+**/node_modules
+**/dist
+apps/site/src/preview
+apps/site/release
+apps/site/.tanstack
+apps/site/.nitro
+apps/site/.output
+installer/output
+crates/desktop/piano-samples
+**/*.exe
+**/*.msi
+**/.env
+**/.env.*
