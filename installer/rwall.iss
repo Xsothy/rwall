@@ -3,10 +3,17 @@
 ; Installs for the current user only (no admin rights) into %LOCALAPPDATA%\Programs\rwall.
 ;
 ; Pass /WHATSNEW=1 to open Settings on the What's new page after a silent install.
+;
+; /DPATCH builds the small update-only installer (rwall-update-<version>.exe): just the
+; programs and the small files. It refuses to run where RWall isn't installed. latest.json
+; lists it as `patch`; RWall 0.9.4 and newer download it instead of the full installer.
+;
+; Neither installer carries the piano recordings or the clock widget: both are added from
+; Settings -> Get more (an older install keeps the ones it has).
 
 #ifndef TEST
 #define AppName "rwall"
-#define AppVersion "0.9.3"
+#define AppVersion "0.9.4"
 #define Root ".."
 #define AppId "{{6C2D1B6E-6A43-4C1E-9E5A-1F0B7E2C4A11}"
 ; [Code] strings are not unescaped like [Setup] values, so the key name has a single brace.
@@ -35,7 +42,14 @@ DefaultGroupName={#AppName}
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
 OutputDir={#Root}\installer\output
+#ifdef PATCH
+OutputBaseFilename={#AppName}-update-{#AppVersion}
+; an update goes where RWall already is
+DisableDirPage=yes
+UsePreviousAppDir=yes
+#else
 OutputBaseFilename={#AppName}-setup-{#AppVersion}
+#endif
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -57,12 +71,13 @@ Name: "desktopicon"; Description: "Add a desktop shortcut to rwall Settings"; Gr
 Source: "{#ExeRoot}\rwall.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#ExeRoot}\rwall-settings.exe"; DestDir: "{app}"; Flags: ignoreversion
 #ifndef TEST
+#ifndef PATCH
+; the default pictures don't change between versions, so the update-only installer leaves them out
 Source: "{#Root}\crates\desktop\default-pictures\*"; DestDir: "{app}\default-pictures"; Flags: ignoreversion
-Source: "{#Root}\crates\desktop\piano-samples\*"; DestDir: "{app}\piano-samples"; Flags: ignoreversion recursesubdirs
+#endif
 Source: "{#Root}\crates\desktop\sheets\*"; DestDir: "{app}\sheets"; Flags: ignoreversion recursesubdirs
 Source: "{#Root}\crates\desktop\README.md"; DestDir: "{app}"; Flags: ignoreversion
-; widget packages, with their source as examples (not their build folders)
-Source: "{#Root}\crates\desktop\widgets\*"; DestDir: "{app}\widgets"; Excludes: "target,Cargo.lock"; Flags: ignoreversion recursesubdirs
+; The piano recordings (36 MB) and the clock widget are added from Settings -> Get more.
 #else
 ; TEST build: minimal folders from test-stubs
 Source: "{#ExeRoot}\default-pictures\*"; DestDir: "{app}\default-pictures"; Flags: ignoreversion
@@ -112,6 +127,16 @@ begin
   // Fresh install = uninstall key doesn't exist. Upgrades skip the startup/desktop tasks.
   Result := not RegKeyExists(HKCU, '{#UninstallKey}');
 end;
+
+#ifdef PATCH
+// The update-only installer has no pictures: it only runs over an installed RWall.
+function InitializeSetup: Boolean;
+begin
+  Result := not FreshInstall;
+  if not Result then
+    SuppressibleMsgBox('This is the update for an installed {#AppName}. To install {#AppName}, download the full installer from https://rwall.lorsothy.app', mbError, MB_OK, IDOK);
+end;
+#endif
 
 // Forward declarations
 function IsRwallRunning(): Boolean; forward;

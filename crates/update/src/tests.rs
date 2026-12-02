@@ -485,3 +485,42 @@ fn launch_refuses_a_file_changed_after_download() {
     assert!(launch_installer(&d, false).unwrap_err().contains("gone"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// ------------------------------------------------------------ patch (0.9.4)
+
+#[test]
+fn patch_is_picked_only_from_its_version() {
+    let mut m = sample();
+    assert!(!m.pick("0.9.4").patch, "no patch listed: the full installer");
+    m.patch = Some(Patch {
+        url: "https://s3.lorsothy.app/rwall/installers/rwall-update-9.9.0.exe".into(),
+        size: 7,
+        sha256: "ab".repeat(32),
+        from: "0.9.4".into(),
+    });
+    let json = serde_json::to_vec(&m).unwrap();
+    let back = Manifest::from_json(&json).unwrap();
+    assert_eq!(back.patch, m.patch);
+    let p = back.pick("0.9.4");
+    assert!(p.patch);
+    assert_eq!((p.size, p.url), (7, "https://s3.lorsothy.app/rwall/installers/rwall-update-9.9.0.exe"));
+    assert!(back.pick("1.0.0").patch);
+    assert!(!back.pick("0.9.3").patch, "older than from: the full installer");
+    assert_eq!(back.pick("0.9.3").size, back.size);
+    assert!(!back.pick("junk").patch);
+}
+
+#[test]
+fn bad_patches_refuse_the_manifest() {
+    for (url, size, sha, from) in [
+        ("https://evil.example/rwall-update.exe", 7, "ab".repeat(32), "0.9.4"),
+        ("https://s3.lorsothy.app/rwall/installers/rwall-update.zip", 7, "ab".repeat(32), "0.9.4"),
+        ("https://s3.lorsothy.app/rwall/installers/rwall-update.exe", 0, "ab".repeat(32), "0.9.4"),
+        ("https://s3.lorsothy.app/rwall/installers/rwall-update.exe", 7, "xy".repeat(32), "0.9.4"),
+        ("https://s3.lorsothy.app/rwall/installers/rwall-update.exe", 7, "ab".repeat(32), "0.9"),
+    ] {
+        let mut m = sample();
+        m.patch = Some(Patch { url: url.into(), size, sha256: sha, from: from.into() });
+        assert!(Manifest::from_json(&serde_json::to_vec(&m).unwrap()).is_err(), "{url} {size} {from}");
+    }
+}

@@ -325,6 +325,7 @@ mod tests {
             sha256: "0".repeat(64),
             min_supported: min.map(Into::into),
             message: None,
+            patch: None,
         }
     }
 

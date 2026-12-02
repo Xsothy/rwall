@@ -10,6 +10,7 @@ export const gm = $state({
   error: '',
   themes: [],
   widgets: [],
+  addons: [],                 // the piano (shown on the Widgets tab)
   tab: 'themes',              // 'themes' | 'widgets'
   confirm: null,              // the item the confirm card is about
   notice: '',                 // e.g. a link to something that isn't in the list
@@ -51,6 +52,7 @@ export async function loadList() {
     const r = await call('catalog_load');
     gm.themes = r.themes;
     gm.widgets = r.widgets;
+    gm.addons = r.addons || [];
     gm.loaded = true;
   } catch (e) {
     gm.error = String(e);
@@ -85,7 +87,7 @@ export async function handleRequest(req) {
   gm.error = '';
   await loadList();
   if (!gm.loaded) return;
-  const list = req.kind === 'theme' ? gm.themes : gm.widgets;
+  const list = req.kind === 'theme' ? gm.themes : [...gm.addons, ...gm.widgets];
   const it = list.find((x) => x.id === req.id);
   if (!it) {
     gm.notice = 'That isn’t in the list. It may have been taken down. You can look at the list below.';
@@ -99,7 +101,7 @@ export async function handleRequest(req) {
 }
 
 function settle(item, r) {
-  const list = item.kind === 'theme' ? gm.themes : gm.widgets;
+  const list = item.kind === 'theme' ? gm.themes : item.kind === 'addon' ? gm.addons : gm.widgets;
   const it = list.find((x) => x.id === item.id);
   if (it) { it.state = 'added'; it.installed = it.version; }
 }

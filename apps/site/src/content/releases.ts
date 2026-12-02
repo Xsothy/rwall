@@ -13,6 +13,42 @@ import type { Release } from './types'
 
 export const releases: Release[] = [
   {
+    version: '0.9.4',
+    date: '2026-12-02',
+    title: '📦 RWall 0.9.4 — A smaller download, add only what you want',
+    file: 'rwall-setup-0.9.4.exe',
+    sizeBytes: 19729707,
+    sha256: 'fefc1adb62bf47b58f73a3f8dd20463f122002753749afa11fa0ca10cc0e42d3',
+    // the update-only installer, for RWall 0.9.4 and newer (filled by prepare)
+    patch: { file: 'rwall-update-0.9.4.exe', sizeBytes: 11928731, sha256: '567cc32bd79d3601eb113ac12f670b179f61ddaffe2e3f45e33a3e1756ec548d', from: '0.9.4' },
+    // Written by Claude for the owner (from the 0.9.4 work); change the words as you like.
+    installNote:
+      'Already on 0.8.0 or newer? RWall offers this update by itself: click **Update now**. Or run `rwall-setup-0.9.4.exe` over your current RWall. It keeps all your settings, pictures, piano and widgets.',
+    kickstart: [
+      'Want the piano? Open Settings → **Get more** → **Widgets** and click **Add** on **Piano**. It downloads its recorded notes and puts the piano at the bottom of your desktop.',
+      'The **Clock** is there too: add it, then switch on **Show it** in Widgets → **Your widgets**.',
+      'Already had the piano or the clock? Nothing changes: they stay as they were.',
+    ],
+    sections: [
+      {
+        heading: '✨ New',
+        items: [
+          '📦 A much smaller installer: the piano’s recorded notes are no longer inside it',
+          '🎹 The piano is an add-on: add it from Get more → Widgets, only if you want it',
+          '⚡ From now on, updates download only the programs (about 12 MB) instead of the whole installer',
+          '🕒 The clock widget is added from Get more too, instead of coming with the installer',
+        ],
+      },
+      {
+        heading: '💡 Good to know',
+        items: [
+          '🎹 Already have the piano or the clock? Updating keeps them',
+          '🌤 The weather panel stays built in',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.9.3',
     date: '2026-12-01',
     title: '💾 RWall 0.9.3 — Back up your settings',

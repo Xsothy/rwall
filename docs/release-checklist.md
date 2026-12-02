@@ -49,6 +49,12 @@ Now fill the `TODO(release)` lines in the new `releases.ts` entry:
 
 Leave `sizeBytes` and `sha256` alone: the next step fills them.
 
+Add a `patch: { file: 'rwall-update-x.y.z.exe', sizeBytes: 0, sha256: '', from: 'a.b.c' },` line
+(one line, since 0.9.4) and `updater('x.y.z')` next to `installer('x.y.z')` in `downloads.ts`.
+It lists the small update-only installer. `from` is the oldest installed version it works on:
+set it to `x.y.z` when this release changes the default pictures (the update-only installer
+leaves them out), otherwise keep the last release's value.
+
 Run `node scripts\version.mjs` (no version) any time to check that every file agrees.
 
 ### 2. Build and sign the installer
@@ -77,7 +83,8 @@ installer\build-setup.cmd
 ```
 
 It checks the versions, builds both exes, signs them, and makes
-`installer\output\rwall-setup-x.y.z.exe` (signed, uninstaller too). It must end with "Done,
+`installer\output\rwall-setup-x.y.z.exe` (signed, uninstaller too) and the update-only
+`installer\output\rwall-update-x.y.z.exe`. It must end with "Done,
 signed". It refuses to build while a copy from `target\release` is running (your installed RWall
 is left alone).
 
@@ -90,7 +97,9 @@ node scripts\release.mjs sign --key <path to your private key>
 node scripts\release.mjs verify
 ```
 
-- `prepare` refuses an installer without a valid, timestamped signature. It writes the
+- `prepare` refuses an installer without a valid, timestamped signature (`--allow-unsigned`
+  skips that check with a warning; SmartScreen then warns people). It measures the
+  update-only installer too, when the entry has a `patch` line. It writes the
   installer's size and sha256 into the `x.y.z` entry of `releases.ts`, and
   `installer\output\rwall-setup-x.y.z.exe.sha256`.
 - `manifest` writes `apps\site\public\update\latest.json` from `releases.ts` (it refuses if
@@ -111,6 +120,8 @@ Upload `installer\output\rwall-setup-x.y.z.exe` and its checksum as **new** file
 ```
 rwall/installers/rwall-setup-x.y.z.exe          (bucket "lorsothy")
 rwall/installers/rwall-setup-x.y.z.exe.sha256
+rwall/installers/rwall-update-x.y.z.exe          (the update-only installer)
+rwall/installers/rwall-update-x.y.z.exe.sha256
 ```
 
 - Never overwrite or delete an old installer. Old release pages and old links still use them.
@@ -159,7 +170,8 @@ website are how they hear about it.
 Packs are not part of an app release, but the in-app "Get more" list reads them. After you add
 one:
 
-1. Upload the zip to R2 as a **new** file (`rwall/themes/` or `rwall/widgets/`). Never overwrite
+1. Upload the zip to R2 as a **new** file (`rwall/themes/`, `rwall/widgets/`, or `rwall/addons/`
+   for an add-on such as the piano's notes, listed under `addons` in `widgets.ts`). Never overwrite
    an old pack: RWall checks its sha256.
 2. Add it to `downloads.ts`, `themes.ts` or `widgets.ts` (with `sizeBytes`).
 3. Run `npm --prefix apps\site run hash-packs`. It downloads the pack, checks the size and writes

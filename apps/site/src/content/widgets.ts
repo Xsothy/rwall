@@ -1,8 +1,8 @@
-import type { CodeBlock, Widget } from './types'
+import type { Addon, CodeBlock, Widget } from './types'
 
-// The /widgets page. Facts come from RWall's widgets/README.md, widgets/clock/widget.toml,
-// the 0.6.0 changelog (widgets arrived then) and installer/rwall.iss, which copies the
-// widgets folder (with each widget's source, without target/ and Cargo.lock) into the install.
+// The /widgets page. Facts come from RWall's widgets/README.md, widgets/clock/widget.toml and
+// the 0.6.0 changelog (widgets arrived then). Since 0.9.4 the installer carries no widgets:
+// the Clock is added from Settings -> Get more like any other.
 // Pack sizes come from release/widgets/summary.json (npm run widgets).
 
 export const widgets: Widget[] = [
@@ -36,7 +36,30 @@ export const widgets: Widget[] = [
     sizeBytes: 8120,
     sha256: '26c1a908e316cb282ea7c4b3a4a2d456fd7f0a88c8ac48575f4420518bdf9012',
     thumb: '/media/features/settings-widgets.webp',
-    bundled: true,
+    // since 0.9.4 it is added from Get more, not put there by the installer
+    bundled: false,
+  },
+]
+
+/**
+ * Add-ons: parts of RWall added from Settings -> Get more instead of coming with the installer
+ * (since 0.9.4). catalog.json lists them under `addons`, which RWall 0.9.3 and older ignore.
+ * The piano pack holds only the recorded notes (`<note>.wav`, from
+ * crates/desktop/piano-samples) and their LICENSE.txt, at the zip's root.
+ */
+export const addons: Addon[] = [
+  {
+    id: 'piano',
+    name: 'Piano',
+    description:
+      'A piano at the bottom of your desktop, with real recorded notes. Click keys to play, or open a sheet and it plays itself.',
+    version: '1.0.0',
+    author: 'RWall',
+    file: 'rwall-piano-1.0.0.zip',
+    sizeBytes: 23299184,
+    sha256: 'b5af6b50899523c4739145ec2d1ab7295dbbe782fa9bbde12541016619cc1bdb',
+    thumb: '/media/features/settings-piano.webp',
+    minVersion: '0.9.4',
   },
 ]
 
@@ -44,7 +67,7 @@ export const widgets: Widget[] = [
 export const widgetsSince = '0.6.0'
 
 export const widgetIntro =
-  'RWall has a widget system: widgets are small add-ons that sit on top of your live wallpaper. Add as many as you like, from a .zip or a folder, right in rwall Settings.'
+  'RWall has a widget system: widgets are small add-ons that sit on top of your live wallpaper. Add as many as you like from rwall Settings → Get more, or from a .zip or a folder.'
 
 /** What a widget is, under the intro. */
 export const widgetWhat: string[] = [

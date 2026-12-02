@@ -6,7 +6,8 @@
 
   onMount(ensureLoaded);
 
-  const list = $derived(gm.tab === 'themes' ? gm.themes : gm.widgets);
+  // the piano (an add-on) sits first on the Widgets tab
+  const list = $derived(gm.tab === 'themes' ? gm.themes : [...gm.addons, ...gm.widgets]);
   const word = $derived(gm.tab === 'themes' ? 'theme' : 'widget');
   const sitePage = $derived(`https://rwall.lorsothy.app/${gm.tab}`);
   const pct = $derived(gm.total ? Math.min(100, (gm.done / gm.total) * 100) : 0);
@@ -113,6 +114,8 @@
         <h2 id="gm-q">{gm.result.name} {gm.result.replaced ? 'is updated' : 'is added'}.</h2>
         {#if gm.result.kind === 'theme'}
           <p>It is a new scene on the Pictures page. Your own pictures were not changed.</p>
+        {:else if gm.result.kind === 'addon'}
+          <p>Click the “♪ Piano” tab at the bottom of the desktop (or press Ctrl+Alt+P) to play. Its settings are under Widgets → Piano.</p>
         {:else}
           <p>Open Widgets → Your widgets and switch on “Show it” to put it on the desktop.</p>
         {/if}
@@ -133,6 +136,8 @@
         <h2 id="gm-q">Add {gm.confirm.name} by {gm.confirm.author}, {size(gm.confirm.size)}?</h2>
         {#if gm.confirm.kind === 'theme'}
           <p>RWall downloads it, checks it, and adds it as a new scene on the Pictures page. Your own pictures are not changed.</p>
+        {:else if gm.confirm.kind === 'addon'}
+          <p>RWall downloads the piano’s recorded notes, checks them, and puts the piano at the bottom of your desktop.</p>
         {:else}
           <p>A widget is a small program that runs on your desktop. RWall downloads it and checks it first. Add only widgets you trust.</p>
         {/if}

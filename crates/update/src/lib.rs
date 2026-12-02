@@ -123,6 +123,30 @@ pub struct Manifest {
     pub min_supported: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// The small update-only installer (just the programs), for PCs that already run RWall
+    /// `from` or newer. Added in 0.9.4; older versions ignore it and take `installer_url`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub patch: Option<Patch>,
+}
+
+/// `latest.json` `patch`: an installer that only replaces the programs. It refuses to run
+/// where RWall isn't installed, so only an installed RWall `from` or newer downloads it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Patch {
+    pub url: String,
+    pub size: u64,
+    pub sha256: String,
+    /// The oldest installed version it works on (its pictures and other files are the same).
+    pub from: String,
+}
+
+/// What to download: the full installer or the patch.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pick<'a> {
+    pub url: &'a str,
+    pub size: u64,
+    pub sha256: &'a str,
+    pub patch: bool,
 }
 
 impl Manifest {
@@ -135,6 +159,9 @@ impl Manifest {
             serde_json::from_slice(json).map_err(|e| format!("latest.json is not valid: {e}"))?;
         m.validate()?;
         m.sha256.make_ascii_lowercase();
+        if let Some(p) = &mut m.patch {
+            p.sha256.make_ascii_lowercase();
+        }
         Ok(m)
     }
 
@@ -160,7 +187,30 @@ impl Manifest {
         if self.sha256.len() != 64 || !self.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err("sha256 is not 64 hex characters".into());
         }
+        if let Some(p) = &self.patch {
+            Version::parse(&p.from).map_err(|e| format!("patch.from: {e}"))?;
+            if !safe_url(&p.url, INSTALLER_PREFIX) || !p.url.to_ascii_lowercase().ends_with(".exe") {
+                return Err("patch.url is not an .exe on s3.lorsothy.app".into());
+            }
+            if p.size == 0 || p.size > MAX_INSTALLER {
+                return Err(format!("patch size {} is not allowed", p.size));
+            }
+            if p.sha256.len() != 64 || !p.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("patch.sha256 is not 64 hex characters".into());
+            }
+        }
         Ok(())
+    }
+
+    /// The installer for a PC running `current`: the patch when it has one that fits
+    /// (`current` is `from` or newer), else the full installer.
+    pub fn pick(&self, current: &str) -> Pick<'_> {
+        match &self.patch {
+            Some(p) if Version::parse(current).is_ok() && !is_newer(&p.from, current) => {
+                Pick { url: &p.url, size: p.size, sha256: &p.sha256, patch: true }
+            }
+            _ => Pick { url: &self.installer_url, size: self.size, sha256: &self.sha256, patch: false },
+        }
     }
 
     /// Newer than `current`?
@@ -175,7 +225,11 @@ impl Manifest {
 
     /// The installer's file name, from the URL (letters, digits, `.`, `-`, `_` only).
     pub fn installer_file_name(&self) -> String {
-        let last = self.installer_url.rsplit('/').next().unwrap_or("");
+        self.file_name_of(&self.installer_url)
+    }
+
+    fn file_name_of(&self, url: &str) -> String {
+        let last = url.rsplit('/').next().unwrap_or("");
         let clean: String = last
             .chars()
             .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
@@ -306,7 +360,8 @@ pub struct Downloaded {
     sha256: String,
 }
 
-/// Download the installer named by a verified manifest into `dir`, checking size and sha256.
+/// Download the installer named by a verified manifest into `dir`, checking size and sha256:
+/// the small patch when it fits this version ([`Manifest::pick`]), else the full installer.
 /// `progress(done, total)` is called as bytes arrive. Set `cancel` to stop; the partial file is
 /// removed. On any error nothing is left behind.
 pub fn download(
@@ -315,9 +370,12 @@ pub fn download(
     progress: &mut dyn FnMut(u64, u64),
     cancel: &AtomicBool,
 ) -> Result<Downloaded, String> {
-    download_from(&m.installer_url, m, dir, progress, cancel)
+    let p = m.pick(CURRENT_VERSION);
+    let (url, size, sha) = (p.url.to_string(), p.size, p.sha256.to_string());
+    download_pick(&url, &url, size, &sha, m, dir, progress, cancel)
 }
 
+#[cfg(test)]
 fn download_from(
     url: &str,
     m: &Manifest,
@@ -325,8 +383,23 @@ fn download_from(
     progress: &mut dyn FnMut(u64, u64),
     cancel: &AtomicBool,
 ) -> Result<Downloaded, String> {
+    download_pick(url, &m.installer_url, m.size, &m.sha256, m, dir, progress, cancel)
+}
+
+/// `url` is fetched; `named` gives the file its name (the same URL, except in tests).
+#[allow(clippy::too_many_arguments)]
+fn download_pick(
+    url: &str,
+    named: &str,
+    size: u64,
+    sha256: &str,
+    m: &Manifest,
+    dir: &Path,
+    progress: &mut dyn FnMut(u64, u64),
+    cancel: &AtomicBool,
+) -> Result<Downloaded, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("could not make {}: {e}", dir.display()))?;
-    let final_path = dir.join(m.installer_file_name());
+    let final_path = dir.join(m.file_name_of(named));
     let part = final_path.with_extension(format!("part{}", std::process::id()));
     let result = (|| {
         let resp = agent(Duration::from_secs(60))
@@ -337,16 +410,16 @@ fn download_from(
             return Err(format!("{url} answered {}", resp.status()));
         }
         if let Some(len) = resp.header("Content-Length").and_then(|v| v.trim().parse::<u64>().ok()) {
-            if len != m.size {
-                return Err(format!("the server's file is {len} bytes, expected {}", m.size));
+            if len != size {
+                return Err(format!("the server's file is {len} bytes, expected {}", size));
             }
         }
-        let mut reader = resp.into_reader().take(m.size + 1);
+        let mut reader = resp.into_reader().take(size + 1);
         let mut file = std::fs::File::create(&part).map_err(|e| format!("could not write {}: {e}", part.display()))?;
         let mut hasher = Sha256::new();
         let mut buf = vec![0u8; 64 * 1024];
         let mut done = 0u64;
-        progress(0, m.size);
+        progress(0, size);
         loop {
             if cancel.load(AtomicOrdering::Relaxed) {
                 return Err("cancelled".to_string());
@@ -356,25 +429,25 @@ fn download_from(
                 break;
             }
             done += n as u64;
-            if done > m.size {
+            if done > size {
                 return Err("the download is bigger than expected".to_string());
             }
             hasher.update(&buf[..n]);
             file.write_all(&buf[..n]).map_err(|e| format!("could not write the download: {e}"))?;
-            progress(done, m.size);
+            progress(done, size);
         }
         file.sync_all().map_err(|e| format!("could not write the download: {e}"))?;
         drop(file);
-        if done != m.size {
-            return Err(format!("the download stopped at {done} of {} bytes", m.size));
+        if done != size {
+            return Err(format!("the download stopped at {done} of {} bytes", size));
         }
         let got = hex(&hasher.finalize());
-        if got != m.sha256 {
+        if got != sha256 {
             return Err("the download doesn't match its signed checksum".to_string());
         }
         let _ = std::fs::remove_file(&final_path);
         std::fs::rename(&part, &final_path).map_err(|e| format!("could not save the download: {e}"))?;
-        Ok(Downloaded { path: final_path.clone(), version: m.version.clone(), size: m.size, sha256: got })
+        Ok(Downloaded { path: final_path.clone(), version: m.version.clone(), size, sha256: got })
     })();
     if result.is_err() {
         let _ = std::fs::remove_file(&part);

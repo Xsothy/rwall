@@ -194,7 +194,7 @@ pub struct PianoCfg {
 
 impl Default for PianoCfg {
     fn default() -> Self {
-        Self { enabled: true, open: false, low: 48, high: 84, volume: 1.0, scale: 1.0, margin: 12.0, monitor: 0, sheet: None, samples: None }
+        Self { enabled: false, open: false, low: 48, high: 84, volume: 1.0, scale: 1.0, margin: 12.0, monitor: 0, sheet: None, samples: None }
     }
 }
 
@@ -503,8 +503,9 @@ collapsed = false        # start as a small pill (click it, or the widget's - bu
 
 # Piano, fixed at the bottom centre of `monitor`: click the "♪ Piano" tab (or Ctrl+Alt+P).
 # Click keys to hear them; "Open sheet..." picks a .txt sheet that plays itself.
+# It's an add-on: Settings -> Get more -> Widgets -> Piano downloads its notes and switches it on.
 [piano]
-enabled = true
+enabled = false
 open = false             # start with the keyboard open
 low = "C3"               # lowest and highest key shown
 high = "C6"

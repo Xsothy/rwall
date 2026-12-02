@@ -24,6 +24,18 @@ const installer = (version: string): [string, Entry] => {
   return [file, { path: `rwall/installers/${file}` }]
 }
 
+/** The update-only installer (since 0.9.4): just the programs, for an installed RWall. */
+const updater = (version: string): [string, Entry] => {
+  const file = `rwall-update-${version}.exe`
+  return [file, { path: `rwall/installers/${file}` }]
+}
+
+/** Add-ons that aren't widgets or themes, like the piano recordings (since 0.9.4). */
+const addon = (id: string, version: string): [string, Entry] => {
+  const file = `rwall-${id}-${version}.zip`
+  return [file, { path: `rwall/addons/${file}` }]
+}
+
 const themePack = (id: string, version: string): [string, Entry] => {
   const file = `rwall-theme-${id}-${version}.zip`
   return [file, { path: `rwall/themes/${file}` }]
@@ -39,6 +51,8 @@ export const notUploaded = ([file]: [string, Entry]): [string, Entry] => [file, 
 
 /** Every downloadable file -> where it lives. */
 const table: Record<string, Entry> = Object.fromEntries([
+  installer('0.9.4'),
+  updater('0.9.4'),
   installer('0.9.3'),
   installer('0.9.2'),
   installer('0.9.1'),
@@ -53,6 +67,7 @@ const table: Record<string, Entry> = Object.fromEntries([
   installer('0.3.0'),
   installer('0.2.0'),
   installer('0.1.1'),
+  addon('piano', '1.0.0'),
   themePack('retro', '1.0.0'),
   themePack('turquoise-lake-sanctuary', '1.0.1'),
   themePack('enchanted-forest', '1.1.1'),

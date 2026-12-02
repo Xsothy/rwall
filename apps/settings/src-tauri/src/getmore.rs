@@ -133,6 +133,7 @@ fn plain_kind(kind: &str) -> Result<Kind, String> {
     match kind {
         "theme" => Ok(Kind::Theme),
         "widget" => Ok(Kind::Widget),
+        "addon" => Ok(Kind::Addon),
         _ => Err("That is not a theme or a widget.".into()),
     }
 }
@@ -230,6 +231,7 @@ pub async fn catalog_load(app: State<'_, App>) -> Result<Value, String> {
     let widgets = crate::widgetpack::folder(&dir);
     // every picture path the scenes use, so a theme whose scene was deleted can be added again
     let scene_paths = scene_paths(&app.inner.lock().unwrap().doc);
+    let piano_on = piano_enabled(&app.inner.lock().unwrap().doc);
     let (cat, thumbs) = tauri::async_runtime::spawn_blocking(move || {
         let cat = packs::fetch_catalog().map_err(|e| load_error(&e))?;
         let all: Vec<&Item> = cat.themes.iter().chain(cat.widgets.iter()).collect();
@@ -251,13 +253,16 @@ pub async fn catalog_load(app: State<'_, App>) -> Result<Value, String> {
         let installed = match item.kind {
             Kind::Theme => packs::installed_version(&dir, &item.id).filter(|_| theme_in_use(&scene_paths, &dir, &item.id)),
             Kind::Widget => installed_widget_version(widgets.as_deref(), &item.id),
+            // the piano counts as added while it has its notes and is switched on
+            Kind::Addon => packs::piano_version(&dir).filter(|_| item.id == "piano" && piano_on),
         };
         item_json(item, installed, thumbs.next().flatten())
     };
     let themes: Vec<Value> = cat.themes.iter().map(&mut card).collect();
     let widgets: Vec<Value> = cat.widgets.iter().map(&mut card).collect();
+    let addons: Vec<Value> = cat.addons.iter().map(&mut card).collect();
     *app.gm.catalog.lock().unwrap() = Some(cat);
-    Ok(json!({ "themes": themes, "widgets": widgets, "current": packs::CURRENT_VERSION }))
+    Ok(json!({ "themes": themes, "widgets": widgets, "addons": addons, "current": packs::CURRENT_VERSION }))
 }
 
 /// Add a theme or widget from the loaded list. Call it only after the confirm card's Add.
@@ -286,8 +291,29 @@ pub async fn pack_install(handle: AppHandle, app: State<'_, App>, kind: String, 
     result
 }
 
+/// `[piano] enabled` (off when the key is missing: since 0.9.4 the piano is an add-on).
+fn piano_enabled(doc: &DocumentMut) -> bool {
+    doc.get("piano").and_then(|p| p.get("enabled")).and_then(|v| v.as_bool()).unwrap_or(false)
+}
+
+/// The piano's notes are in place: switch it on and answer the page.
+fn finish_piano(app: &State<'_, App>, item: &Item) -> Result<Value, String> {
+    let mut g = app.inner.lock().unwrap();
+    g.reload_if_edited();
+    crate::doc::set(&mut g.doc, &["piano", "enabled"], true);
+    g.save()?;
+    let mut snap = g.snapshot();
+    snap["pack"] = json!({ "state": "done", "kind": "addon", "id": item.id, "name": item.name, "replaced": false });
+    Ok(snap)
+}
+
 async fn run_install(handle: &AppHandle, app: &State<'_, App>, item: Item) -> Result<Value, String> {
     let cfg = cfg_dir(app);
+    // the notes are already here (an older installer put them there, or the piano was
+    // switched off): just switch it on, no download
+    if item.kind == Kind::Addon && packs::piano_version(&cfg).is_some_and(|v| !rwall_update::is_newer(&item.version, &v)) {
+        return finish_piano(app, &item);
+    }
     let tmp = std::env::temp_dir().join(format!("rwall-getmore-{}", std::process::id()));
     let h = handle.clone();
     let it = item.clone();
@@ -302,6 +328,12 @@ async fn run_install(handle: &AppHandle, app: &State<'_, App>, item: Item) -> Re
         Err(e) => {
             let _ = std::fs::remove_dir_all(&tmp);
             Err(e)
+        }
+        Ok(Checked::Addon { zip }) => {
+            let r = packs::install_piano(&zip, &cfg, &item.version).map_err(|e| format!("The piano can't be added. Nothing was changed. ({e})"));
+            let _ = std::fs::remove_dir_all(&tmp);
+            r?;
+            finish_piano(app, &item)
         }
         Ok(Checked::Widget { zip, name }) => {
             let r = install_widget(app, &zip, &tmp, &item);
@@ -337,6 +369,7 @@ async fn run_install(handle: &AppHandle, app: &State<'_, App>, item: Item) -> Re
 enum Checked {
     Theme(ThemePack),
     Widget { zip: PathBuf, name: String },
+    Addon { zip: PathBuf },
 }
 
 fn download_and_check(h: &AppHandle, item: &Item, tmp: &Path, _cfg: &Path, cancel: &AtomicBool) -> Result<Checked, String> {
@@ -363,6 +396,10 @@ fn download_and_check(h: &AppHandle, item: &Item, tmp: &Path, _cfg: &Path, cance
                 return Err("This widget needs a newer RWall. Update RWall first.".into());
             }
             Ok(Checked::Widget { zip, name: info.name })
+        }
+        Kind::Addon => {
+            packs::verify_piano_pack(&zip, item).map_err(|e| format!("The piano can't be added. Nothing was changed. ({e})"))?;
+            Ok(Checked::Addon { zip })
         }
     }
 }

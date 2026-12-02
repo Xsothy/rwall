@@ -127,6 +127,22 @@ export type Credit = {
 export type ChangeItem = string | { text: string; items: string[] }
 export type ChangeSection = { heading?: string; items: ChangeItem[] }
 
+/** An add-on from Settings -> Get more that is neither a theme nor a widget (since 0.9.4). */
+export type Addon = {
+  id: string
+  name: string
+  description: string
+  version: string
+  author: string
+  /** pack file name, the key into downloads.ts */
+  file: string
+  sizeBytes: number
+  sha256: string
+  thumb: string
+  /** the first RWall that can add it */
+  minVersion: string
+}
+
 export type Release = {
   version: string
   /** ISO date the owner posted the release, or null if unknown */
@@ -138,6 +154,11 @@ export type Release = {
   sizeBytes: number
   /** SHA-256 hash of the installer file (hex string) */
   sha256?: string
+  /**
+   * The small update-only installer (since 0.9.4): just the programs, for a PC that already
+   * runs RWall `from` or newer. latest.json lists it as `patch`. Filled by release.mjs prepare.
+   */
+  patch?: { file: string; sizeBytes: number; sha256?: string; from: string }
   /** Minimum version that can update to this (older versions need manual reinstall) */
   minSupported?: string
   /** Special message shown in the update check UI */

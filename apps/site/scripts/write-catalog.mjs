@@ -15,11 +15,15 @@ const site = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dir = join(site, 'src', 'content')
 const load = (f) => import(pathToFileURL(join(dir, f)).href)
 const { themes } = await load('themes.ts')
-const { widgets } = await load('widgets.ts')
+const { widgets, addons } = await load('widgets.ts')
 const { downloadUrl } = await load('downloads.ts')
 
 const SITE = 'https://rwall.lorsothy.app'
-const PREFIX = { themes: 'https://s3.lorsothy.app/rwall/themes/', widgets: 'https://s3.lorsothy.app/rwall/widgets/' }
+const PREFIX = {
+  themes: 'https://s3.lorsothy.app/rwall/themes/',
+  widgets: 'https://s3.lorsothy.app/rwall/widgets/',
+  addons: 'https://s3.lorsothy.app/rwall/addons/',
+}
 /** The RWall version that brought the theme list. Every item needs at least this. */
 const MIN_VERSION = '0.9.0'
 const MAX_PACK = 64 * 1024 * 1024
@@ -61,7 +65,7 @@ function item(list, it) {
     size: it.sizeBytes,
     sha256: it.sha256 ?? '',
     thumb,
-    min_version: MIN_VERSION,
+    min_version: it.minVersion ?? MIN_VERSION,
   }
 }
 
@@ -69,6 +73,8 @@ const catalog = {
   schema: 1,
   themes: themes.map((t) => item('themes', t)),
   widgets: widgets.map((w) => item('widgets', w)),
+  // RWall 0.9.3 and older ignore this list
+  addons: addons.map((a) => item('addons', a)),
 }
 for (const [name, list] of Object.entries(catalog)) {
   if (!Array.isArray(list)) continue
@@ -87,10 +93,10 @@ if (errors.length) {
   process.exit(1)
 }
 if (process.argv.includes('--check')) {
-  console.log(`catalog: ok (${catalog.themes.length} themes, ${catalog.widgets.length} widgets)`)
+  console.log(`catalog: ok (${catalog.themes.length} themes, ${catalog.widgets.length} widgets, ${catalog.addons.length} add-ons)`)
 } else {
   const out = join(site, 'dist', 'client', 'catalog.json')
   mkdirSync(dirname(out), { recursive: true })
   writeFileSync(out, bytes)
-  console.log(`catalog.json written (${catalog.themes.length} themes, ${catalog.widgets.length} widgets, ${bytes.length} bytes)`)
+  console.log(`catalog.json written (${catalog.themes.length} themes, ${catalog.widgets.length} widgets, ${catalog.addons.length} add-ons, ${bytes.length} bytes)`)
 }

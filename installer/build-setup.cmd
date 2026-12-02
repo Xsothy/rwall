@@ -1,5 +1,6 @@
 @echo off
-rem Builds rwall.exe and rwall Settings, then the installer: installer\output\rwall-setup-<version>.exe
+rem Builds rwall.exe and rwall Settings, then the installers in installer\output:
+rem rwall-setup-<version>.exe (full) and rwall-update-<version>.exe (update-only, for an installed RWall)
 setlocal
 cd /d "%~dp0.."
 
@@ -45,12 +46,14 @@ echo Signing rwall.exe and rwall-settings.exe...
 call installer\sign-file.cmd "target\release\rwall.exe" || goto :fail
 call installer\sign-file.cmd "target\release\rwall-settings.exe" || goto :fail
 "%ISCC%" /DSIGN "/Srwallsign=$q%CD%\installer\sign-file.cmd$q $f" installer\rwall.iss || goto :fail
+"%ISCC%" /DSIGN /DPATCH "/Srwallsign=$q%CD%\installer\sign-file.cmd$q $f" installer\rwall.iss || goto :fail
 echo.
 echo Done, signed: installer\output
 exit /b 0
 
 :unsigned
 "%ISCC%" installer\rwall.iss || goto :fail
+"%ISCC%" /DPATCH installer\rwall.iss || goto :fail
 echo.
 echo Done: installer\output
 echo WARNING: UNSIGNED build (RWALL_SIGN_THUMBPRINT not set). Do not release it.

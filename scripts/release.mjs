@@ -4,6 +4,7 @@
 //
 //   node scripts/release.mjs keygen --out <file>     make the signing key (once, ever)
 //   node scripts/release.mjs prepare                 check it's code-signed; size + sha256 → releases.ts and .sha256
+//                                                    (also the update-only rwall-update-<v>.exe when the entry has patch)
 //   node scripts/release.mjs manifest                write latest.json from releases.ts
 //   node scripts/release.mjs sign --key <file>       sign latest.json (asks for the passphrase)
 //   node scripts/release.mjs verify                  check latest.json.sig and that it matches releases.ts
@@ -145,17 +146,24 @@ function checkCodeSigned(path) {
   console.log(`✓ Signed by ${subject}, timestamped`)
 }
 
-function prepare() {
-  const v = workspaceVersion()
-  const file = `rwall-setup-${v}.exe`
+/** Size and sha256 of an installer in installer/output (signature checked), plus its .sha256 file. */
+function measure(file) {
   const path = join(root, 'installer', 'output', file)
   if (!existsSync(path)) fail(`${path} not found. Build it first: installer\\build-setup.cmd`)
-  checkCodeSigned(path)
+  if (process.argv.includes('--allow-unsigned')) console.warn(`⚠ ${file}: the code signature is NOT checked (--allow-unsigned). Windows SmartScreen will warn people.`)
+  else checkCodeSigned(path)
   const size = statSync(path).size
   const sha = createHash('sha256').update(readFileSync(path)).digest('hex')
   // Upload this next to the installer: `sha256sum -c` and Get-FileHash users can check against it.
   writeFileSync(`${path}.sha256`, `${sha}  ${file}\n`)
   console.log(`✓ Wrote ${file}.sha256`)
+  return { size, sha }
+}
+
+function prepare() {
+  const v = workspaceVersion()
+  const file = `rwall-setup-${v}.exe`
+  const { size, sha } = measure(file)
   let text = readFileSync(RELEASES, 'utf8')
   const start = text.indexOf(`version: '${v}'`)
   if (start < 0) fail(`releases.ts has no ${v} entry (node scripts/version.mjs ${v} adds one)`)
@@ -168,6 +176,17 @@ function prepare() {
   entry = entry.replace(/sizeBytes:\s*\d+,?[^\n]*/, `sizeBytes: ${size},`)
   if (/sha256:\s*'[^']*',?[^\n]*/.test(entry)) entry = entry.replace(/sha256:\s*'[^']*',?[^\n]*/, `sha256: '${sha}',`)
   else entry = entry.replace(/(sizeBytes: \d+,)/, `$1\n    sha256: '${sha}',`)
+  // the update-only installer, when the entry lists one (one line: patch: { file: ..., from: ... })
+  const patchLine = entry.match(/patch:\s*\{[^\n]*\},?/)
+  if (patchLine) {
+    const pfile = `rwall-update-${v}.exe`
+    if (!patchLine[0].includes(`file: '${pfile}'`)) fail(`the ${v} entry's patch doesn't name ${pfile}`)
+    const from = patchLine[0].match(/from:\s*'([^']+)'/)?.[1]
+    if (!from) fail(`the ${v} entry's patch has no from: 'x.y.z'`)
+    const p = measure(pfile)
+    entry = entry.replace(patchLine[0], `patch: { file: '${pfile}', sizeBytes: ${p.size}, sha256: '${p.sha}', from: '${from}' },`)
+    console.log(`✓ ${pfile}: ${p.size} bytes, sha256 ${p.sha} (for ${from} and newer)`)
+  }
   text = text.slice(0, start) + entry + text.slice(end)
   writeFileSync(RELEASES, text)
   console.log(`✓ ${file}: ${size} bytes, sha256 ${sha}`)
@@ -227,6 +246,14 @@ async function verify() {
     const sha = createHash('sha256').update(readFileSync(local)).digest('hex')
     if (sha !== m.sha256 || statSync(local).size !== m.size) fail(`${local} does not match latest.json`)
     console.log(`✓ ${local} matches`)
+  }
+  if (m.patch) {
+    const plocal = join(root, 'installer', 'output', m.patch.url.slice(m.patch.url.lastIndexOf('/') + 1))
+    if (existsSync(plocal)) {
+      const sha = createHash('sha256').update(readFileSync(plocal)).digest('hex')
+      if (sha !== m.patch.sha256 || statSync(plocal).size !== m.patch.size) fail(`${plocal} does not match latest.json`)
+      console.log(`✓ ${plocal} matches (patch, from ${m.patch.from})`)
+    }
   }
 }
 

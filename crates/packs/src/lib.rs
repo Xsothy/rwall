@@ -26,6 +26,7 @@
 //!
 //! All functions return `Result<_, String>`; the text is plain English, fit for the UI.
 
+mod addon;
 mod catalog;
 mod link;
 mod net;
@@ -34,8 +35,9 @@ mod widget;
 
 pub use catalog::{
     fetch_catalog, fetch_catalog_from, is_installable, parse_catalog, valid_id, Catalog, Item, Kind, CATALOG_URL,
-    MAX_CATALOG, MAX_PACK, THEME_PREFIX, THUMB_PREFIX, WIDGET_PREFIX,
+    MAX_CATALOG, MAX_PACK, ADDON_PREFIX, THEME_PREFIX, THUMB_PREFIX, WIDGET_PREFIX,
 };
+pub use addon::{install_piano, piano_version, verify_piano_pack, PIANO_DIR};
 pub use link::{parse_link, Link};
 pub use net::download_item;
 pub use theme::{

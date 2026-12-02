@@ -244,6 +244,7 @@ mod tests {
             sha256: "0".repeat(64),
             min_supported: None,
             message: None,
+            patch: None,
         }
     }
 

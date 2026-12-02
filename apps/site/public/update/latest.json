@@ -1,20 +1,26 @@
 {
   "schema": 1,
-  "version": "0.9.3",
-  "date": "2026-12-01",
-  "title": "💾 RWall 0.9.3 — Back up your settings",
+  "version": "0.9.4",
+  "date": "2026-12-02",
+  "title": "📦 RWall 0.9.4 — A smaller download, add only what you want",
   "notes": [
-    "💾 Back up your settings: export them all to one file and import them back, here or on another PC",
-    "↩️ Importing keeps your old settings, so Undo brings them back",
-    "🌧 The “Rain on glass” and “Wave” sliders are gone: they no longer did anything (rain shows as raindrops on the water)"
+    "📦 A much smaller installer: the piano’s recorded notes are no longer inside it",
+    "🎹 The piano is an add-on: add it from Get more → Widgets, only if you want it",
+    "⚡ From now on, updates download only the programs (about 12 MB) instead of the whole installer"
   ],
   "tips": [
-    "Open Settings → **Home** and scroll to **Backup**. Click **Export settings…** and save the file somewhere safe.",
-    "On another PC (or after a reinstall), click **Import settings…** and pick that file. Changed your mind? **Undo** brings your old settings back.",
-    "Pictures aren’t in the file, only where they are. If one isn’t on this PC, choose it again on the Pictures page."
+    "Want the piano? Open Settings → **Get more** → **Widgets** and click **Add** on **Piano**. It downloads its recorded notes and puts the piano at the bottom of your desktop.",
+    "The **Clock** is there too: add it, then switch on **Show it** in Widgets → **Your widgets**.",
+    "Already had the piano or the clock? Nothing changes: they stay as they were."
   ],
-  "release_url": "https://rwall.lorsothy.app/releases/0.9.3",
-  "installer_url": "https://s3.lorsothy.app/rwall/installers/rwall-setup-0.9.3.exe",
-  "size": 35444791,
-  "sha256": "39b315ad9e926cf3d7b080e848570390057e0f73bc0b5fce45e9354573291ece"
+  "release_url": "https://rwall.lorsothy.app/releases/0.9.4",
+  "installer_url": "https://s3.lorsothy.app/rwall/installers/rwall-setup-0.9.4.exe",
+  "size": 19729707,
+  "sha256": "fefc1adb62bf47b58f73a3f8dd20463f122002753749afa11fa0ca10cc0e42d3",
+  "patch": {
+    "url": "https://s3.lorsothy.app/rwall/installers/rwall-update-0.9.4.exe",
+    "size": 11928731,
+    "sha256": "567cc32bd79d3601eb113ac12f670b179f61ddaffe2e3f45e33a3e1756ec548d",
+    "from": "0.9.4"
+  }
 }

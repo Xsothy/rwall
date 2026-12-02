@@ -221,10 +221,10 @@ export function pages(snap, ui) {
       ]},
 
     { id: 'piano', name: 'Piano', icon: 'piano',
-      intro: 'The keyboard at the bottom of the screen (Ctrl+Alt+P), with real recorded notes.',
+      intro: 'The keyboard at the bottom of the screen (Ctrl+Alt+P), with real recorded notes. It’s an add-on: get it from Get more → Widgets.',
       groups: [
         { title: 'Piano', items: [
-          { type: 'switch', path: ['piano', 'enabled'], label: 'Show the piano tab', def: true },
+          { type: 'switch', path: ['piano', 'enabled'], label: 'Show the piano tab', def: false, help: 'New to the piano? Add it from Get more → Widgets: that downloads its recorded notes (36 MB) and switches it on.' },
           { type: 'switch', path: ['piano', 'open'], label: 'Start open', def: false },
           R(['piano', 'volume'], 'Volume', 0, 1, 0.01, 1, { unit: '×' }),
         ]},

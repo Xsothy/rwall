@@ -126,6 +126,11 @@ function Widgets() {
           </Link>
           .
         </p>
+        <p>
+          Since <Link to="/releases/$version" params={{ version: '0.9.4' }}>RWall 0.9.4</Link> nothing is
+          pre-installed: add the <b>Clock</b> and the <b>Piano</b> (with its recorded notes) in <b>rwall Settings</b> →{' '}
+          <b>Get more</b> → <b>Widgets</b>, only if you want them.
+        </p>
       </header>
 
       <section aria-labelledby="import">

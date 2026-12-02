@@ -52,6 +52,8 @@ export function buildManifest({ releases, downloadUrl }, { draft = false } = {})
     sha256: r.sha256 ?? '',
   }
   if (r.minSupported) m.min_supported = r.minSupported
+  // the update-only installer (read by RWall 0.9.4 and newer; older ones ignore it)
+  if (r.patch) m.patch = { url: downloadUrl(r.patch.file), size: r.patch.sizeBytes, sha256: r.patch.sha256 ?? '', from: r.patch.from }
   if (r.updateMessage) m.message = r.updateMessage
   if (!draft) {
     const problems = []
@@ -60,6 +62,13 @@ export function buildManifest({ releases, downloadUrl }, { draft = false } = {})
       problems.push(`no installer download for ${r.file} in downloads.ts`)
     if (!(m.size > 0)) problems.push('sizeBytes is 0 (run: node scripts/release.mjs prepare)')
     if (!/^[0-9a-f]{64}$/.test(m.sha256)) problems.push('sha256 is missing (run: node scripts/release.mjs prepare)')
+    if (m.patch) {
+      const p = m.patch
+      if (!p.url || !p.url.startsWith('https://s3.lorsothy.app/') || !p.url.endsWith('.exe')) problems.push(`no download for the patch ${r.patch.file} in downloads.ts`)
+      if (!(p.size > 0)) problems.push('patch sizeBytes is 0 (run: node scripts/release.mjs prepare)')
+      if (!/^[0-9a-f]{64}$/.test(p.sha256)) problems.push('patch sha256 is missing (run: node scripts/release.mjs prepare)')
+      if (!/^\d+\.\d+\.\d+$/.test(p.from ?? '')) problems.push('patch.from is not x.y.z')
+    }
     if (m.min_supported && !/^\d+\.\d+\.\d+$/.test(m.min_supported)) problems.push('minSupported is not x.y.z')
     if (problems.length) throw new Error(`release ${m.version} is not ready:\n  - ${problems.join('\n  - ')}`)
   }

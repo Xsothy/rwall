@@ -8,6 +8,8 @@ use std::collections::HashSet;
 pub const CATALOG_URL: &str = "https://rwall.lorsothy.app/catalog.json";
 pub const THEME_PREFIX: &str = "https://s3.lorsothy.app/rwall/themes/";
 pub const WIDGET_PREFIX: &str = "https://s3.lorsothy.app/rwall/widgets/";
+/// Add-ons that are neither themes nor widgets, like the piano recordings (since 0.9.4).
+pub const ADDON_PREFIX: &str = "https://s3.lorsothy.app/rwall/addons/";
 pub const THUMB_PREFIX: &str = "https://rwall.lorsothy.app/";
 /// catalog.json may not be bigger than this.
 pub const MAX_CATALOG: u64 = 256 * 1024;
@@ -18,6 +20,9 @@ pub const MAX_PACK: u64 = 64 * 1024 * 1024;
 pub enum Kind {
     Theme,
     Widget,
+    /// A part of RWall added on demand (`piano`: the recorded notes). Listed under `addons`,
+    /// which RWall 0.9.3 and older ignore.
+    Addon,
 }
 
 impl Kind {
@@ -26,12 +31,14 @@ impl Kind {
         match self {
             Kind::Theme => "theme",
             Kind::Widget => "widget",
+            Kind::Addon => "addon",
         }
     }
     pub(crate) fn prefix(self) -> &'static str {
         match self {
             Kind::Theme => THEME_PREFIX,
             Kind::Widget => WIDGET_PREFIX,
+            Kind::Addon => ADDON_PREFIX,
         }
     }
 }
@@ -68,12 +75,15 @@ struct Raw {
     themes: Vec<Item>,
     #[serde(default)]
     widgets: Vec<Item>,
+    #[serde(default)]
+    addons: Vec<Item>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Catalog {
     pub themes: Vec<Item>,
     pub widgets: Vec<Item>,
+    pub addons: Vec<Item>,
 }
 
 impl Catalog {
@@ -82,6 +92,7 @@ impl Catalog {
         let list = match kind {
             Kind::Theme => &self.themes,
             Kind::Widget => &self.widgets,
+            Kind::Addon => &self.addons,
         };
         list.iter().find(|i| i.id == id)
     }
@@ -164,7 +175,7 @@ pub fn parse_catalog(bytes: &[u8]) -> Result<Catalog, String> {
     if raw.schema != 1 {
         return Err(format!("catalog.json schema {} is not supported", raw.schema));
     }
-    for (list, kind) in [(&mut raw.themes, Kind::Theme), (&mut raw.widgets, Kind::Widget)] {
+    for (list, kind) in [(&mut raw.themes, Kind::Theme), (&mut raw.widgets, Kind::Widget), (&mut raw.addons, Kind::Addon)] {
         let mut seen = HashSet::new();
         for item in list.iter_mut() {
             check_item(item, kind)?;
@@ -173,7 +184,7 @@ pub fn parse_catalog(bytes: &[u8]) -> Result<Catalog, String> {
             }
         }
     }
-    Ok(Catalog { themes: raw.themes, widgets: raw.widgets })
+    Ok(Catalog { themes: raw.themes, widgets: raw.widgets, addons: raw.addons })
 }
 
 /// Download and check the list from the website. One plain GET, nothing sent about the user.
