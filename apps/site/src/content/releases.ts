@@ -13,6 +13,41 @@ import type { Release } from './types'
 
 export const releases: Release[] = [
   {
+    version: '0.10.0',
+    date: '2026-12-03',
+    title: '🍃 RWall 0.10.0 — Curling wind gusts, cleaner masks, and wake recovery',
+    file: 'rwall-setup-0.10.0.exe',
+    sizeBytes: 19778354,
+    sha256: 'd9ccaeac5453bca82a781ac942c5986a88ac2e740f232bb2519b7232416ad671',
+    // the update-only installer, for RWall 0.9.4 and newer (filled by prepare)
+    patch: { file: 'rwall-update-0.10.0.exe', sizeBytes: 11977411, sha256: '978761450772b059f75d0b846cfab6267d0147b84a6ad0cb46f7dce9abee35e1', from: '0.9.4' },
+    installNote:
+      'Already on 0.9.4? RWall offers the smaller update installer automatically when you click **Update now**. Or run `rwall-setup-0.10.0.exe` over your current RWall. It keeps all your settings, pictures, piano and widgets.',
+    kickstart: [
+      'Open Settings → **Effects** → **Particles** and try **Wind** alongside the new **Wind gusts** switch.',
+      'In the web live preview (`/themes`), drag **Wind** up or down and click **Gusts** next to **Auto** to compare gusts on and off.',
+      'Want the sharpened theme masks? Update them from Settings → **Get more** → **Themes**.',
+    ],
+    sections: [
+      {
+        heading: '✨ New',
+        items: [
+          '🍃 Curling wind gusts: brief path-anchored breeze arcs and curls sweep across scenes in sync with swaying trees, with a Wind gusts toggle in Settings and live web previews',
+          '🔄 Auto-recovery after sleep and display changes: the desktop wallpaper recovers automatically when Windows wakes up or monitors change',
+          '🎨 Lossless theme masks and cleaner shorelines: sharper pond waves, cleaned window and temple masks, and half the memory for foliage sway maps',
+          '✨ Fireflies now rest during bright daylight and return smoothly at dusk, night, and dawn',
+        ],
+      },
+      {
+        heading: '🔧 Fixes & polish',
+        items: [
+          '💧 Softer shoreline wave glints in rain and exact nearest-neighbor masks in `--record` video exports',
+          '🌐 Live preview controls stay aligned on a single row with the new Gusts button beside Wind',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.9.4',
     date: '2026-12-02',
     title: '📦 RWall 0.9.4 — A smaller download, add only what you want',

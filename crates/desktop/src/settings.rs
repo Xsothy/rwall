@@ -1006,6 +1006,8 @@ fn page_effects(ui: &mut egui::Ui, f: &mut Form, base: &toml::Table) {
         f.float(ui, "Size", &["effects", "size"], 0.2..=5.0, fx_f(base, "size", 1.0), "");
         f.float(ui, "Fall speed", &["effects", "fall_speed"], -2.0..=4.0, fx_f(base, "fall_speed", 1.0), "Negative = they rise.");
         f.float(ui, "Wind", &["effects", "wind"], -2.0..=2.0, fx_f(base, "wind", 0.2), "Sideways drift. Live weather sets this from the real wind.");
+        let gusts = base.get("wind_gusts").and_then(|v| v.as_bool()).unwrap_or(true);
+        f.check(ui, "Wind gusts", &["effects", "wind_gusts"], gusts, "Curling breeze ribbons sweeping across strong wind.");
         let col = base.get("color").and_then(|v| v.as_str()).unwrap_or("#ffffff").to_string();
         f.color(ui, "Colour", &["effects", "color"], &col, "");
     });

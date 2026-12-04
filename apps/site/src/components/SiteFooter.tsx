@@ -22,6 +22,9 @@ export function SiteFooter() {
           <Link to="/roadmap">Roadmap</Link>
           <SectionLink to="/origin" id="sources">Sources &amp; credits</SectionLink>
           <Link to="/privacy">Privacy</Link>
+          <a href="https://github.com/Xsothy/rwall" rel="noopener">GitHub</a>
+          <a href="https://github.com/Xsothy/rwall/issues" rel="noopener">Report a bug</a>
+          <a href="https://github.com/Xsothy/rwall#licence" rel="noopener">Licence</a>
         </nav>
       </div>
       <p className="wrap footer-note">

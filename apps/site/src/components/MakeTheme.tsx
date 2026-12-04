@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { sceneGroups, type SceneIdea } from '../content/sceneIdeas'
-import { MASK_PROMPT, timePrompt } from '../lib/scenePrompts'
+import { MASK_PROMPT, dayPrompt, timePrompt, type PromptConfig } from '../lib/scenePrompts'
 import { Heading } from './Heading'
+import { PromptWizard } from './PromptWizard'
 
 const PICKS = 'picks'
 const total = sceneGroups.reduce((n, g) => n + g.scenes.length, 0)
 
 function promptsFor(s: SceneIdea): [string, string][] {
   return [
-    ['Day', s.day],
+    ['Day', dayPrompt(s.scene)],
     ['Dawn', timePrompt(s.scene, 'dawn')],
     ['Dusk', timePrompt(s.scene, 'dusk')],
     ['Night', timePrompt(s.scene, 'night')],
@@ -20,6 +21,7 @@ function promptsFor(s: SceneIdea): [string, string][] {
 export function MakeTheme({ telegram }: { telegram: { handle: string; url: string } }) {
   const [tab, setTab] = useState(PICKS)
   const [copied, setCopied] = useState('')
+  const [wizardInitial, setWizardInitial] = useState<Partial<PromptConfig> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
 
@@ -35,7 +37,11 @@ export function MakeTheme({ telegram }: { telegram: { handle: string; url: strin
   }
 
   const tabs = [{ id: PICKS, label: '★ Good first picks' }, ...sceneGroups.map((g, i) => ({ id: `g${i}`, label: g.name }))]
-  const list = sceneGroups.flatMap((g, i) => g.scenes.filter((s) => (tab === PICKS ? s.rec : tab === `g${i}`)))
+  const list = sceneGroups.flatMap((g, i) =>
+    g.scenes
+      .filter((s) => (tab === PICKS ? s.rec : tab === `g${i}`))
+      .map((s) => ({ ...s, category: g.name })),
+  )
 
   return (
     <section id="make" className="card make-theme" aria-labelledby="make-h">
@@ -48,6 +54,15 @@ export function MakeTheme({ telegram }: { telegram: { handle: string; url: strin
           Pick one of {total} scene ideas, copy its prompts into your AI image tool (ChatGPT, Gemini or any other) to
           make the four pictures and the mask, and send them on Telegram. I check each one and add the good ones here as
           new themes.
+        </p>
+        <p style={{ marginTop: '10px' }}>
+          <button
+            type="button"
+            className="btn small primary"
+            onClick={() => setWizardInitial({})}
+          >
+            Open Prompt Wizard…
+          </button>
         </p>
       </div>
 
@@ -109,10 +124,29 @@ export function MakeTheme({ telegram }: { telegram: { handle: string; url: strin
                   </button>
                 )
               })}
+              <button
+                type="button"
+                className="btn small"
+                onClick={() =>
+                  setWizardInitial({
+                    scene: s.scene,
+                    category: s.category,
+                    ...(s.prompt ?? {}),
+                  })
+                }
+              >
+                Customize…
+              </button>
             </div>
           </li>
         ))}
       </ul>
+
+      <PromptWizard
+        open={wizardInitial !== null}
+        initial={wizardInitial ?? undefined}
+        onClose={() => setWizardInitial(null)}
+      />
 
       <div className="make-send">
         <p>Made one? Send the four pictures, the mask and the scene's number.</p>

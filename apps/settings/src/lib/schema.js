@@ -27,6 +27,7 @@ function effectsGroups(base) {
       R(['effects', 'size'], 'Size', 0.2, 5, 0.05, num(base, 'size', 1), { unit: '×', adv: true }),
       R(['effects', 'fall_speed'], 'Fall speed', -2, 4, 0.05, num(base, 'fall_speed', 1), { unit: '×', adv: true, help: 'Below 0 they rise.' }),
       R(['effects', 'wind'], 'Wind', -2, 2, 0.05, num(base, 'wind', 0.2), { adv: true, help: 'Sideways drift. Live weather sets this from the real wind.' }),
+      { type: 'switch', path: ['effects', 'wind_gusts'], label: 'Wind gusts', def: true, adv: true, help: 'Curling breeze ribbons sweeping across strong wind.' },
       { type: 'color', path: ['effects', 'color'], label: 'Colour', def: str(base, 'color', '#ffffff'), adv: true },
     ]},
     { title: 'Colour', items: [

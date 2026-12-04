@@ -57,11 +57,20 @@ impl Uniforms {
             tone: g.tone,
             // drift with the wind (particles' wind, which follows the real wind), always a little
             cloud: [g.cloud_shadow[0], g.cloud_shadow[1], 0.004 + 0.012 * e.wind.abs().min(2.0) * e.wind.signum(), 0.0025],
-            opt: [0.0; 4],
+            opt: [0.0, e.wind_gusts as u8 as f32, 0.0, 0.0],
             horizon: [0.0; 4],
             // pond ripples, tree sway, and the wind (which follows the real wind)
             nature: [e.water, e.trees, e.wind, e.pixel_rows.clamp(60.0, 2000.0)],
         }
+    }
+}
+
+/// Number of particles to draw this frame (`0` when disabled or fireflies in full daylight).
+fn particle_count(u: &Uniforms) -> u32 {
+    if u.ptype <= 0.0 || (u.ptype == 3.0 && u.w[2] >= 0.999) {
+        0
+    } else {
+        u.pcount as u32
     }
 }
 
@@ -246,7 +255,7 @@ impl<W> Gpu<W> {
         });
         let pictures = [Some(picture(&device, &queue, &placeholder)), None, None, None];
         let motion = upload(&device, &queue, &image::RgbaImage::new(1, 1));
-        let sway = upload(&device, &queue, &image::RgbaImage::new(1, 1));
+        let sway = upload_rg8(&device, &queue, &[128, 128], 1, 1);
 
         let mut gpu = Self {
             instance, device, queue, layout, blit_layout, widget_layout,
@@ -325,14 +334,17 @@ impl<W> Gpu<W> {
     }
 
     /// This pose of the leaves (sway::Sway::map), or None when the scene has none.
-    pub fn set_sway(&mut self, map: Option<&image::RgbaImage>) {
-        let none = image::RgbaImage::new(1, 1);
-        let m = map.unwrap_or(&none);
-        if self.sway.0.size() == (wgpu::Extent3d { width: m.width(), height: m.height(), depth_or_array_layers: 1 }) {
-            write(&self.queue, &self.sway.0, m);
+    pub fn set_sway(&mut self, map: Option<&image::GrayAlphaImage>) {
+        const NONE: [u8; 2] = [128, 128];
+        let (w, h, data) = match map {
+            Some(m) => (m.width(), m.height(), m.as_raw().as_slice()),
+            None => (1, 1, &NONE[..]),
+        };
+        if self.sway.0.size() == (wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 }) {
+            write_rg8(&self.queue, &self.sway.0, data, w, h);
             return;
         }
-        self.sway = upload(&self.device, &self.queue, m);
+        self.sway = upload_rg8(&self.device, &self.queue, data, w, h);
         for i in 0..self.screens.len() {
             self.screens[i].bind = self.make_bind(&self.screens[i].ubuf);
         }
@@ -448,8 +460,10 @@ impl<W> Gpu<W> {
     }
 
     /// Draw every screen except those marked in `skip` (covered by windows).
-    pub fn render(&mut self, mut u: Uniforms, skip: &[bool]) {
-        let count = if u.ptype > 0.0 { u.pcount as u32 } else { 0 };
+    /// Returns `false` if any active surface failed to acquire a frame.
+    pub fn render(&mut self, mut u: Uniforms, skip: &[bool]) -> bool {
+        let mut ok = true;
+        let count = particle_count(&u);
         let begin = |enc: &'_ mut wgpu::CommandEncoder, view: &'_ wgpu::TextureView, load: wgpu::LoadOp<wgpu::Color>| {
             enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: None,
@@ -475,6 +489,7 @@ impl<W> Gpu<W> {
             let frame = match s.surface.get_current_texture() {
                 Ok(f) => f,
                 Err(_) => {
+                    ok = false;
                     s.surface.configure(&self.device, &s.config);
                     continue;
                 }
@@ -511,6 +526,7 @@ impl<W> Gpu<W> {
             self.queue.submit(Some(enc.finish()));
             frame.present();
         }
+        ok
     }
 
     /// Draw one frame at `w`×`h` into memory, without a window (`--record`).
@@ -545,7 +561,7 @@ impl<W> Gpu<W> {
             pass.set_bind_group(0, &bind, &[]);
             pass.set_pipeline(&self.main_pipe);
             pass.draw(0..3, 0..1);
-            let count = if u.ptype > 0.0 { u.pcount as u32 } else { 0 };
+            let count = particle_count(&u);
             if count > 0 {
                 pass.set_pipeline(&self.part_pipe);
                 pass.draw(0..6, 0..count);
@@ -575,17 +591,25 @@ fn picture(device: &wgpu::Device, queue: &wgpu::Queue, img: &image::RgbaImage) -
     Picture { tex, view, glow_tex, glow }
 }
 
-fn write(queue: &wgpu::Queue, tex: &wgpu::Texture, img: &image::RgbaImage) {
-    let size = wgpu::Extent3d { width: img.width(), height: img.height(), depth_or_array_layers: 1 };
+fn write_raw(queue: &wgpu::Queue, tex: &wgpu::Texture, bpp: u32, data: &[u8], width: u32, height: u32) {
+    let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
     if size != tex.size() {
         return;
     }
     queue.write_texture(
         wgpu::TexelCopyTextureInfo { texture: tex, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-        img,
-        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * img.width()), rows_per_image: Some(img.height()) },
+        data,
+        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(bpp * width), rows_per_image: Some(height) },
         size,
     );
+}
+
+fn write(queue: &wgpu::Queue, tex: &wgpu::Texture, img: &image::RgbaImage) {
+    write_raw(queue, tex, 4, img, img.width(), img.height());
+}
+
+fn write_rg8(queue: &wgpu::Queue, tex: &wgpu::Texture, data: &[u8], width: u32, height: u32) {
+    write_raw(queue, tex, 2, data, width, height);
 }
 
 /// Small, blurred copy of only the bright parts of the image (computed once per image).
@@ -614,26 +638,29 @@ pub fn bloom(img: &image::RgbaImage) -> image::RgbaImage {
     out
 }
 
-fn upload(device: &wgpu::Device, queue: &wgpu::Queue, img: &image::RgbaImage) -> (wgpu::Texture, wgpu::TextureView) {
-    let size = wgpu::Extent3d { width: img.width(), height: img.height(), depth_or_array_layers: 1 };
+fn upload_raw(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, bpp: u32, data: &[u8], width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView) {
+    let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
     let tex = device.create_texture(&wgpu::TextureDescriptor {
         label: None,
         size,
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
+        format,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo { texture: &tex, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-        img,
-        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * img.width()), rows_per_image: Some(img.height()) },
-        size,
-    );
+    write_raw(queue, &tex, bpp, data, width, height);
     let view = tex.create_view(&Default::default());
     (tex, view)
+}
+
+fn upload(device: &wgpu::Device, queue: &wgpu::Queue, img: &image::RgbaImage) -> (wgpu::Texture, wgpu::TextureView) {
+    upload_raw(device, queue, wgpu::TextureFormat::Rgba8Unorm, 4, img, img.width(), img.height())
+}
+
+fn upload_rg8(device: &wgpu::Device, queue: &wgpu::Queue, data: &[u8], width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView) {
+    upload_raw(device, queue, wgpu::TextureFormat::Rg8Unorm, 2, data, width, height)
 }
 
 #[cfg(test)]
@@ -650,5 +677,30 @@ mod tests {
     #[test]
     fn uniforms_match_shader() {
         assert_eq!(std::mem::size_of::<super::Uniforms>(), 60 * 4);
+    }
+
+    #[test]
+    fn fireflies_skip_full_daylight() {
+        let fx = crate::config::Effects { particles: "fireflies".into(), amount: 120, ..Default::default() };
+        let u = |e: &crate::config::Effects, w: [f32; 4]| super::Uniforms::new(e, [1920.0, 1080.0], 0.0, w, &crate::grade::Grade::NEUTRAL);
+        assert_eq!(super::particle_count(&u(&fx, [0.0, 0.0, 1.0, 0.0])), 0);
+        assert_eq!(super::particle_count(&u(&fx, [1.0, 0.0, 0.0, 0.0])), 120);
+        assert_eq!(super::particle_count(&u(&fx, [0.0, 1.0, 0.0, 0.0])), 120);
+        assert_eq!(super::particle_count(&u(&fx, [0.0, 0.0, 0.0, 1.0])), 120);
+        assert_eq!(super::particle_count(&u(&fx, [0.0, 0.0, 0.5, 0.5])), 120);
+        let rain = crate::config::Effects { particles: "rain".into(), amount: 300, ..Default::default() };
+        assert_eq!(super::particle_count(&u(&rain, [0.0, 0.0, 1.0, 0.0])), 300);
+    }
+
+    #[test]
+    fn wind_gusts_flag_in_uniforms() {
+        let on = crate::config::Effects::default();
+        assert!(on.wind_gusts);
+        let u_on = super::Uniforms::new(&on, [1920.0, 1080.0], 0.0, [0.0, 0.0, 1.0, 0.0], &crate::grade::Grade::NEUTRAL);
+        assert_eq!(u_on.opt[1], 1.0);
+
+        let off = crate::config::Effects { wind_gusts: false, ..Default::default() };
+        let u_off = super::Uniforms::new(&off, [1920.0, 1080.0], 0.0, [0.0, 0.0, 1.0, 0.0], &crate::grade::Grade::NEUTRAL);
+        assert_eq!(u_off.opt[1], 0.0);
     }
 }

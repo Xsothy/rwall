@@ -29,6 +29,8 @@ pub struct Effects {
     pub trees: f32,
     /// the picture's pixel-art grid: how many art pixels tall it is (motion snaps to it)
     pub pixel_rows: f32,
+    /// curling breeze ribbons sweeping across the scene when wind is strong
+    pub wind_gusts: bool,
 }
 
 impl Default for Effects {
@@ -38,7 +40,7 @@ impl Default for Effects {
             hue: 0.0, saturation: 1.0, brightness: 1.0, glow: 0.2, sweep: 0.15, vignette: 0.35,
             chroma: 0.0, grain: 0.03, particles: "fireflies".into(), amount: 120, size: 1.0,
             fall_speed: 1.0, wind: 0.2, color: "#ffe9a8".into(), lightning: 0.0,
-            water: 0.5, trees: 0.5, pixel_rows: 270.0,
+            water: 0.5, trees: 0.5, pixel_rows: 270.0, wind_gusts: true,
         }
     }
 }
@@ -401,6 +403,7 @@ preset = "fireflies"
 # water = 0.5          # ponds ripple, sparkle  0..1
 # trees = 0.5          # trees sway in the wind 0..1
 # pixel_rows = 270     # art pixels in the picture's height (motion moves whole art pixels)
+# wind_gusts = true    # curling breeze ribbons sweeping across strong wind
 # hue = 0.0            # hue cycling            0..1
 # saturation = 1.0     #                        0..2
 # brightness = 1.0     #                        0.3..1.7
