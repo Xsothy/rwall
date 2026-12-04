@@ -78,6 +78,7 @@ const table: Record<string, Entry> = Object.fromEntries([
   themePack('canal-market-district', '1.0.5'),
   themePack('bubble-lagoon-city', '1.0.3'),
   widgetPack('clock', '2.0.0'),
+  widgetPack('savings', '1.2.0'),
 ])
 
 /** Every file name that has a download entry (so a check can confirm releases/themes/widgets are covered). */
