@@ -53,7 +53,7 @@ const THEMES = [
     // only these five files from that folder, nothing else
     id: 'turquoise-lake-sanctuary',
     name: 'Turquoise lake sanctuary',
-    version: '1.0.2', // 1.0.2: remove red from temple doorways & left pavilion; 1.0.1: magenta lapping lines (mask-lines), needs RWall 0.9.2
+    version: '1.0.3', // 1.0.3: clean roof/tree magenta lines; 1.0.2: remove red from temple doorways & left pavilion; 1.0.1: magenta lapping lines
     sources: {
       day: home('Pictures', 'turquoise lake sanctuary', 'day-v2.png'),
       dawn: home('Pictures', 'turquoise lake sanctuary', 'dawn-v2.png'),

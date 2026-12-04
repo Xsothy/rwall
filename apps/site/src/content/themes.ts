@@ -42,7 +42,7 @@ export const themes: Theme[] = [
   {
     id: 'turquoise-lake-sanctuary',
     name: 'Turquoise lake sanctuary',
-    version: '1.0.2',
+    version: '1.0.3',
     author: 'RWall', // TODO(owner): author name
     hasMask: true,
     thumbs: thumbs('turquoise-lake-sanctuary'),
@@ -50,9 +50,9 @@ export const themes: Theme[] = [
     thumbHeight: 540,
     width: 1672,
     height: 941,
-    file: 'rwall-theme-turquoise-lake-sanctuary-1.0.2.zip',
-    sizeBytes: 16672787,
-    sha256: '264b7bbc0a4e32f9b98ee099f873ef1bda433164c0c0614f9f321542e07bdad2',
+    file: 'rwall-theme-turquoise-lake-sanctuary-1.0.3.zip',
+    sizeBytes: 16671625,
+    sha256: '830a9bcdfd9ed155a84f72232bd0bc4f9f1693358183d7490b07c895c300abe0',
     blurb: 'Four PNG pictures, one per time of day, with a mask so the water and trees move.',
     category: 'Nature & sanctuary',
     prompt: {
