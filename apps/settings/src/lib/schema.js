@@ -86,7 +86,7 @@ export function pages(snap, ui) {
         { custom: 'homelinks' },
         { title: 'Quick settings', items: [
           { type: 'scene', label: 'Scene', help: 'Which set of pictures is on the desktop. Make and edit scenes in Pictures.', id: 'quick-scene' },
-          { type: 'select', path: ['weather', 'simulate'], label: 'Weather shown', opts: ['live', 'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow'], labels: ['Live (the real weather)', 'Clear', 'Cloudy', 'Rain', 'Storm', 'Fog', 'Snow'], def: 'live', help: 'Try a weather look on the desktop. Live follows the real weather.' },
+          { type: 'select', path: ['weather', 'simulate'], label: 'Weather shown', opts: ['live', 'clear', 'rain', 'storm', 'snow'], labels: ['Live (the real weather)', 'Clear', 'Rain', 'Storm', 'Snow'], def: 'live', help: 'Try a weather look on the desktop. Live follows the real weather.' },
           I(['fps'], 'Frame rate', 5, 60, 30, { unit: 'fps', help: 'Lower saves GPU and battery. More savings in About → Performance.', id: 'quick-fps' }),
         ]},
         { title: 'Startup', items: [{ type: 'startup', label: 'Start with Windows', help: 'The wallpaper starts by itself when you sign in.', id: 'startup' }] },

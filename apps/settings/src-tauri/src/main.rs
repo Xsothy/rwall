@@ -212,14 +212,12 @@ impl Inner {
 }
 
 /// The weathers that have their own look: config key, label, built-in preset, weather::SIMS index.
-const LOOKS: [(&str, &str, &str, usize); 7] = [
+const LOOKS: [(&str, &str, &str, usize); 5] = [
     ("clear_day", "Clear day", "sunny", 1),
     ("clear_night", "Clear night", "night", 1),
-    ("cloudy", "Cloudy", "cloudy", 2),
-    ("rain", "Rain", "rain", 3),
-    ("storm", "Storm", "storm", 4),
-    ("fog", "Fog", "fog", 5),
-    ("snow", "Snow", "snowfall", 6),
+    ("rain", "Rain", "rain", 2),
+    ("storm", "Storm", "storm", 3),
+    ("snow", "Snow", "snowfall", 4),
 ];
 
 /// `float`: save a whole number as 1.0, for settings the engine reads as decimals.

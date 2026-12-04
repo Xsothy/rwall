@@ -74,6 +74,15 @@ fn particle_count(u: &Uniforms) -> u32 {
     }
 }
 
+/// Number of stateless gust instances to draw this frame (24 = 6 gusts × 2 slots × 2 ribbons).
+fn gust_count(u: &Uniforms) -> u32 {
+    if u.opt[1] >= 0.5 && u.nature[2].abs() > 0.35 {
+        24
+    } else {
+        0
+    }
+}
+
 pub const OVERLAY_WEATHER: usize = 0;
 pub const OVERLAY_PIANO: usize = 1;
 
@@ -123,6 +132,7 @@ pub struct Gpu<W = ()> {
     blit_layout: wgpu::BindGroupLayout,
     widget_layout: wgpu::BindGroupLayout,
     main_pipe: wgpu::RenderPipeline,
+    gust_pipe: wgpu::RenderPipeline,
     part_pipe: wgpu::RenderPipeline,
     blit_pipe: wgpu::RenderPipeline,
     widget_pipe: wgpu::RenderPipeline,
@@ -240,6 +250,7 @@ impl<W> Gpu<W> {
         };
         let premul = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
         let main_pipe = pipe(&main_pl, "vs_main", "fs_main", None);
+        let gust_pipe = pipe(&main_pl, "vs_gust", "fs_gust", premul);
         let part_pipe = pipe(&main_pl, "vs_part", "fs_part", premul);
         let blit_pipe = pipe(&blit_pl, "vs_main", "fs_blit", None);
         let widget_pipe = pipe(&widget_pl, "vs_widget", "fs_widget", premul);
@@ -259,7 +270,7 @@ impl<W> Gpu<W> {
 
         let mut gpu = Self {
             instance, device, queue, layout, blit_layout, widget_layout,
-            main_pipe, part_pipe, blit_pipe, widget_pipe, scale: 1.0,
+            main_pipe, gust_pipe, part_pipe, blit_pipe, widget_pipe, scale: 1.0,
             sampler, nearest, pictures, motion, sway, overlays: Vec::new(),
             img_size: [16.0, 9.0], format, backend: adapter.get_info().backend, screens: Vec::new(),
         };
@@ -502,6 +513,11 @@ impl<W> Gpu<W> {
                 pass.set_bind_group(0, &s.bind, &[]);
                 pass.set_pipeline(&self.main_pipe);
                 pass.draw(0..3, 0..1);
+                let gusts = gust_count(&u);
+                if gusts > 0 {
+                    pass.set_pipeline(&self.gust_pipe);
+                    pass.draw(0..6, 0..gusts);
+                }
                 if count > 0 {
                     pass.set_pipeline(&self.part_pipe);
                     pass.draw(0..6, 0..count);
@@ -561,6 +577,11 @@ impl<W> Gpu<W> {
             pass.set_bind_group(0, &bind, &[]);
             pass.set_pipeline(&self.main_pipe);
             pass.draw(0..3, 0..1);
+            let gusts = gust_count(&u);
+            if gusts > 0 {
+                pass.set_pipeline(&self.gust_pipe);
+                pass.draw(0..6, 0..gusts);
+            }
             let count = particle_count(&u);
             if count > 0 {
                 pass.set_pipeline(&self.part_pipe);

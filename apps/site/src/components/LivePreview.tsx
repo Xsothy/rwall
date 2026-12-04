@@ -25,10 +25,8 @@ const SET = 1080
 const WEATHERS = [
   { id: 'none', icon: 'Default', label: 'Default look' },
   { id: 'clear', icon: '☀', label: 'Clear' },
-  { id: 'cloudy', icon: '☁', label: 'Cloudy' },
   { id: 'rain', icon: '☂', label: 'Rain' },
   { id: 'storm', icon: '⛈', label: 'Storm' },
-  { id: 'fog', icon: '≡', label: 'Fog' },
   { id: 'snow', icon: '❄', label: 'Snow' },
 ]
 /** Fast steps through these, like the desktop widget: a day in 4 min, a day in 1 min, off */
@@ -37,10 +35,8 @@ const LAPSES = [360, 1440, 0]
 const AUTO_WIND: Record<string, number> = {
   none: 0.2,
   clear: 0.24,
-  cloudy: 0.4,
   rain: -1.4,
   storm: -2.0,
-  fog: 0.12,
   snow: 0.48,
 }
 

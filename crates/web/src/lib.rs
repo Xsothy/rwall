@@ -146,7 +146,7 @@ impl Preview {
         Ok(())
     }
 
-    /// A weather look by name: none, clear, cloudy, rain, storm, fog or snow (the widget's buttons).
+    /// A weather look by name: none, clear, rain, storm or snow (the widget's buttons).
     pub fn set_weather(&mut self, name: &str) -> Result<(), JsError> {
         self.sim = match name {
             "" | "none" => 0,

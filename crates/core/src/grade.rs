@@ -152,19 +152,16 @@ fn time_grade(t: f32, rise: f32, set: f32, cfg: &LightCfg) -> Grade {
 /// much less at night, when the picture is already dark. These are for an even dim, used
 /// when there are no cloud-shadow patches (pictures with sky); see PATCHY.
 pub const TONES: &[(&str, f32, f32, f32, f32, f32)] = &[
-    ("cloudy", -15.0, -90.0, 95.0, 60.0, 30.0),
-    ("rain", -25.0, -100.0, 100.0, 60.0, 25.0),
-    ("storm", -35.0, -100.0, 100.0, 60.0, 30.0),
-    ("fog", 0.0, -30.0, 60.0, 60.0, 50.0),
+    ("rain", -8.0, -50.0, 80.0, 60.0, 20.0),
+    ("storm", -14.0, -62.0, 85.0, 60.0, 25.0),
     ("snow", 10.0, 0.0, 50.0, 60.0, 50.0),
 ];
 
 /// Lighter overall dim where cloud-shadow patches do part of the darkening (pictures with
 /// little or no sky): condition, shadows, highlights, tonal width.
 const PATCHY: &[(&str, f32, f32, f32)] = &[
-    ("cloudy", -5.0, -30.0, 80.0),
-    ("rain", -12.0, -85.0, 85.0),
-    ("storm", -18.0, -95.0, 90.0),
+    ("rain", -4.0, -38.0, 75.0),
+    ("storm", -8.0, -50.0, 80.0),
 ];
 
 /// How much cloud-shadow patches are used (0..1): `[light] cloud_shadow_mode` "on" / "off",
@@ -223,8 +220,8 @@ fn weather_grade(g: &mut Grade, w: &WeatherNow, cfg: &LightCfg, night_w: f32, pa
     let day = 1.0 - 0.5 * night_w;
     let cloud = (w.cloud_cover / 100.0).clamp(0.0, 1.0) * amount;
     *g = Grade { mul: Grade::lerp(Grade::NEUTRAL, *g, 1.0 - 0.35 * cloud).mul, ..*g };
-    g.sat *= 1.0 - 0.05 * cloud;
-    g.tint([0.85, 0.9, 1.0], 0.15 * cloud);
+    g.sat *= 1.0 - 0.03 * cloud;
+    g.tint([0.88, 0.92, 1.0], 0.10 * cloud);
     let cond = w.cond;
     let k = match cond {
         "cloudy" => cloud,
@@ -238,17 +235,12 @@ fn weather_grade(g: &mut Grade, w: &WeatherNow, cfg: &LightCfg, night_w: f32, pa
     match w.cond {
         "rain" => {
             let r = (w.rain_mm_h / 8.0).clamp(0.25, 1.0) * amount;
-            g.sat *= 1.0 - 0.08 * r * day;
-            g.tint([0.75, 0.85, 1.0], 0.25 * r * day);
+            g.sat *= 1.0 - 0.05 * r * day;
+            g.tint([0.78, 0.88, 1.0], 0.18 * r * day);
         }
         "storm" => {
-            g.sat *= 1.0 - 0.12 * amount * day;
-            g.tint([0.7, 0.78, 0.95], 0.35 * amount * day);
-        }
-        "fog" => {
-            g.haze += 0.16 * amount;
-            g.contrast *= 1.0 - 0.12 * amount;
-            g.sat *= 1.0 - 0.1 * amount;
+            g.sat *= 1.0 - 0.08 * amount * day;
+            g.tint([0.74, 0.82, 0.96], 0.25 * amount * day);
         }
         _ => {}
     }
@@ -299,9 +291,9 @@ mod tests {
         let off = LightCfg { cloud_shadow_mode: "off".into(), ..cfg("") };
         assert_eq!((patches(&on, day, [1.0; 4]), patches(&off, day, [0.0; 4])), (1.0, 0.0));
         // with patches the overall dim is lighter, so it never doubles up
-        let even = tone_for(&c, "cloudy", 1.0, 0.0, 0.0).unwrap();
-        let patchy = tone_for(&c, "cloudy", 1.0, 0.0, 1.0).unwrap();
-        assert!(even[1] < patchy[1] && (patchy[1] + 0.30).abs() < 1e-6, "{even:?} {patchy:?}");
+        let even = tone_for(&c, "rain", 1.0, 0.0, 0.0).unwrap();
+        let patchy = tone_for(&c, "rain", 1.0, 0.0, 1.0).unwrap();
+        assert!(even[1] < patchy[1] && (patchy[1] + 0.38).abs() < 1e-6, "{even:?} {patchy:?}");
         // in a picture with sky there are no cloud shadows at all
         let mut wn = crate::weather::synth(2, None, true);
         wn.cloud_cover = 50.0;

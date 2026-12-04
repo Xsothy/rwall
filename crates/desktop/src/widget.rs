@@ -397,9 +397,8 @@ pub fn draw(fonts: &Fonts, d: &Data, s: f32) -> (RgbaImage, Vec<Hit>) {
     // ---- weather chips: Live + forced looks ----
     let (cy, ch, gap) = (h - 36.0, 24.0, 6.0);
     let mut x = PAD;
-    let chips: [(&str, f32); 7] = [
-        ("Live", 44.0), ("\u{2600}", 34.0), ("\u{2601}", 34.0), ("\u{2602}", 34.0),
-        ("\u{26C8}", 34.0), ("\u{2261}", 34.0), ("\u{2744}", 34.0),
+    let chips: [(&str, f32); 5] = [
+        ("Live", 54.0), ("\u{2600}", 51.5), ("\u{2602}", 51.5), ("\u{26C8}", 51.5), ("\u{2744}", 51.5),
     ];
     for (i, (label, cw)) in chips.into_iter().enumerate() {
         let active = i == d.sim;
@@ -454,7 +453,7 @@ mod tests {
     #[test]
     fn the_update_dot_opens_without_covering_other_buttons() {
         let Ok(fonts) = Fonts::load() else { return }; // no Windows fonts here
-        let now = crate::weather::synth(4, None, true);
+        let now = crate::weather::synth(3, None, true);
         for s in [1.0, 1.5, 2.0] {
             let (_, hits) = draw(&fonts, &data(Some(&now), true), s);
             assert!(!hits.iter().any(|h| matches!(h.kind, HitKind::Update)));
@@ -475,7 +474,7 @@ mod tests {
     #[test]
     fn the_sound_button_sits_right_of_auto_without_overlapping() {
         let Ok(fonts) = Fonts::load() else { return }; // no Windows fonts here
-        let now = crate::weather::synth(4, None, true);
+        let now = crate::weather::synth(3, None, true);
         for sound in [true, false] {
             let (img, hits) = draw(&fonts, &data(Some(&now), sound), 1.0);
             let find = |k: fn(&HitKind) -> bool| hits.iter().find(|h| k(&h.kind)).expect("button");
@@ -507,7 +506,7 @@ mod tests {
     #[ignore]
     fn render_sound_button() {
         let fonts = Fonts::load().unwrap();
-        let now = crate::weather::synth(4, None, true);
+        let now = crate::weather::synth(3, None, true);
         for (sound, name) in [(true, "on"), (false, "off")] {
             let (img, _) = draw(&fonts, &data(Some(&now), sound), 2.0);
             img.save(format!("{}/target/widget-sound-{name}.png", env!("CARGO_MANIFEST_DIR"))).unwrap();

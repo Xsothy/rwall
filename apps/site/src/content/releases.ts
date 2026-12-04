@@ -17,10 +17,10 @@ export const releases: Release[] = [
     date: '2026-12-03',
     title: '🍃 RWall 0.10.0 — Curling wind gusts, cleaner masks, and wake recovery',
     file: 'rwall-setup-0.10.0.exe',
-    sizeBytes: 19778354,
-    sha256: 'd9ccaeac5453bca82a781ac942c5986a88ac2e740f232bb2519b7232416ad671',
+    sizeBytes: 19793308,
+    sha256: '3100459b9cdfd88cca2a71ff2cfd799ed0e46a4c7c3d5fe497363a259bc7633f',
     // the update-only installer, for RWall 0.9.4 and newer (filled by prepare)
-    patch: { file: 'rwall-update-0.10.0.exe', sizeBytes: 11977411, sha256: '978761450772b059f75d0b846cfab6267d0147b84a6ad0cb46f7dce9abee35e1', from: '0.9.4' },
+    patch: { file: 'rwall-update-0.10.0.exe', sizeBytes: 11991910, sha256: '0a4d96109f5707fbf00364947a87c4fcbcedc78ee3dddb67d1ec5fccdd513eda', from: '0.9.4' },
     installNote:
       'Already on 0.9.4? RWall offers the smaller update installer automatically when you click **Update now**. Or run `rwall-setup-0.10.0.exe` over your current RWall. It keeps all your settings, pictures, piano and widgets.',
     kickstart: [

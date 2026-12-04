@@ -853,14 +853,12 @@ impl App {
 
 
 /// The weathers that have their own look: config key, label, built-in preset, weather::SIMS index.
-const LOOKS: [(&str, &str, &str, usize); 7] = [
+const LOOKS: [(&str, &str, &str, usize); 5] = [
     ("clear_day", "Clear day", "sunny", 1),
     ("clear_night", "Clear night", "night", 1),
-    ("cloudy", "Cloudy", "cloudy", 2),
-    ("rain", "Rain", "rain", 3),
-    ("storm", "Storm", "storm", 4),
-    ("fog", "Fog", "fog", 5),
-    ("snow", "Snow", "snowfall", 6),
+    ("rain", "Rain", "rain", 2),
+    ("storm", "Storm", "storm", 3),
+    ("snow", "Snow", "snowfall", 4),
 ];
 
 impl App {
@@ -1034,8 +1032,8 @@ fn page_weather(ui: &mut egui::Ui, f: &mut Form) {
     }
     grid(ui, "weather_presets", |ui| {
         for (cond, label, d) in [
-            ("clear_day", "Clear day", "sunny"), ("clear_night", "Clear night", "night"), ("cloudy", "Cloudy", "cloudy"),
-            ("rain", "Rain", "rain"), ("storm", "Storm", "storm"), ("fog", "Fog", "fog"), ("snow", "Snow", "snowfall"),
+            ("clear_day", "Clear day", "sunny"), ("clear_night", "Clear night", "night"),
+            ("rain", "Rain", "rain"), ("storm", "Storm", "storm"), ("snow", "Snow", "snowfall"),
         ] {
             f.choice(ui, label, &["weather", cond], &presets, d, "Effects preset used in this weather.");
         }
