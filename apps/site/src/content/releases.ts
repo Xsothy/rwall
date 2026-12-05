@@ -13,6 +13,30 @@ import type { Release } from './types'
 
 export const releases: Release[] = [
   {
+    version: '0.10.1',
+    date: '2026-12-05', // TODO(release): the day it ships
+    title: '🖼️ RWall 0.10.1 — Widgets with pictures, and quieter small updates',
+    file: 'rwall-setup-0.10.1.exe',
+    sizeBytes: 0, // filled by: node scripts/release.mjs prepare
+    sha256: '', // filled by: node scripts/release.mjs prepare
+    // the update-only installer, for RWall 0.9.4 and newer (filled by prepare)
+    patch: { file: 'rwall-update-0.10.1.exe', sizeBytes: 0, sha256: '', from: '0.9.4' },
+    kickstart: [
+      'Update the **Savings** widget in **Settings → Widgets** to see your tree as the app shows it.',
+      'Don’t want to hear about every small fix? Press **Skip small updates** when RWall offers one, or turn off **Tell me about small updates** on the **Updates** page.',
+    ],
+    sections: [
+      {
+        heading: '✨ New',
+        items: [
+          'Widgets can show a picture from their feed: the Savings widget now shows the same tree as the app',
+          'A widget can open its page in your browser: the Savings widget has a View tree button',
+          'Skip small updates: RWall can stay quiet about 0.0.x fixes, and you can turn them back on in Settings → Updates',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-12-03',
     title: '🍃 RWall 0.10.0 — Curling wind gusts, cleaner masks, and wake recovery',
