@@ -796,7 +796,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             snapshot, status, set_value, unset_value, scene, pick, thumb, horizon, prompts, wallpaper, set_startup, reset_all, undo_reset, start_page, settings_export, settings_import,
             import_widget, remove_widget, open_widgets_folder,
-            updates::update_status, updates::update_check, updates::update_later, updates::update_skip, updates::update_set_check,
+            updates::update_status, updates::update_check, updates::update_later, updates::update_skip, updates::update_skip_patches, updates::update_set_check,
             updates::update_install, updates::update_cancel, updates::update_now_requested, updates::open_link,
             getmore::add_requested, getmore::catalog_load, getmore::pack_install, getmore::pack_theme_choice, getmore::pack_cancel,
             getmore::theme_export, getmore::theme_import
