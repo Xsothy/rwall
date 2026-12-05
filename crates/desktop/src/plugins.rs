@@ -25,6 +25,68 @@ const MAX_TEXT: usize = 4096;
 
 /// Largest feed body handed to a widget.
 const MAX_FEED: u64 = 16 << 10;
+/// Largest picture file a feed may name (api 4), and its largest side once decoded.
+const MAX_IMAGE_BYTES: u64 = 2 << 20;
+const MAX_IMAGE_SIDE: u32 = 2048;
+
+/// A path on the feed's own site, as the feed's `image=` / `link=` lines give it:
+/// `/a/b.jpg`, no `//`, `..`, query, or anything but plain URL characters.
+fn site_path(v: &str) -> Option<&str> {
+    let v = v.trim();
+    let ok = v.starts_with('/')
+        && !v.starts_with("//")
+        && !v.contains("..")
+        && v.len() <= 200
+        && v.bytes().all(|b| b.is_ascii_alphanumeric() || b"/-_.".contains(&b));
+    ok.then_some(v)
+}
+
+/// `https://host[:port]` of an https URL.
+fn origin(url: &str) -> Option<&str> {
+    let rest = url.strip_prefix("https://")?;
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    (end > 0).then(|| &url[..8 + end])
+}
+
+/// The value of `key` in a feed's `key=value` lines.
+fn feed_field<'a>(body: &'a str, key: &str) -> Option<&'a str> {
+    body.lines().find_map(|l| l.strip_prefix(key).and_then(|r| r.strip_prefix('=')))
+}
+
+/// Downloads and decodes the picture at `url` (api 4), within the size limits.
+fn fetch_image(agent: &ureq::Agent, url: &str) -> Option<RgbaImage> {
+    use std::io::Read;
+    let resp = agent.get(url).set("User-Agent", "rwall-widget").call().ok()?;
+    let mut bytes = Vec::new();
+    resp.into_reader().take(MAX_IMAGE_BYTES + 1).read_to_end(&mut bytes).ok()?;
+    if bytes.len() as u64 > MAX_IMAGE_BYTES {
+        return None;
+    }
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_IMAGE_SIDE);
+    limits.max_image_height = Some(MAX_IMAGE_SIDE);
+    reader.limits(limits);
+    Some(reader.decode().ok()?.to_rgba8())
+}
+
+/// Opens `url` in the default browser (api 4 `open_link`), off the calling thread.
+fn open_in_browser(url: String) {
+    let _ = std::thread::Builder::new().name("open-link".into()).spawn(move || {
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::UI::Shell::ShellExecuteW;
+            use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+            let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+            let (verb, target) = (wide("open"), wide(&url));
+            unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), target.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
+        }
+    });
+}
 
 /// A widget's `[feed]`: fetched on a background thread, read by the `feed` import.
 struct FeedShared {
@@ -38,6 +100,8 @@ struct FeedShared {
     status: AtomicI32,
     /// bumped when the key changes, so the thread fetches again at once
     generation: AtomicU64,
+    /// api 4: the picture the feed's `image=` line names (its path, decoded)
+    image: Mutex<Option<(String, Arc<RgbaImage>)>>,
 }
 
 /// Fetches the feed until the widget is unloaded (the last `Arc` is dropped).
@@ -59,6 +123,7 @@ fn feed_thread(feed: Weak<FeedShared>, needs_key: bool) {
                 Ok(resp) => {
                     let mut text = String::new();
                     if resp.into_reader().take(MAX_FEED).read_to_string(&mut text).is_ok() {
+                        update_image(&agent, &f, &text);
                         if let Ok(mut b) = f.body.lock() {
                             *b = Some(text);
                         }
@@ -88,6 +153,28 @@ fn feed_thread(feed: Weak<FeedShared>, needs_key: bool) {
     }
 }
 
+/// Fetches the picture a new feed body names when it changed (api 4). A failed download
+/// leaves the old picture and is tried again with the next feed.
+fn update_image(agent: &ureq::Agent, f: &FeedShared, body: &str) {
+    let path = feed_field(body, "image").and_then(site_path);
+    let have = f.image.lock().ok().and_then(|i| i.as_ref().map(|(p, _)| p.clone()));
+    match (path, origin(&f.url)) {
+        (Some(path), Some(site)) if have.as_deref() != Some(path) => {
+            if let Some(img) = fetch_image(agent, &format!("{site}{path}")) {
+                if let Ok(mut i) = f.image.lock() {
+                    *i = Some((path.to_string(), Arc::new(img)));
+                }
+            }
+        }
+        (None, _) => {
+            if let Ok(mut i) = f.image.lock() {
+                *i = None;
+            }
+        }
+        _ => {}
+    }
+}
+
 /// What `hit` answered.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Hit {
@@ -102,6 +189,7 @@ enum Cmd {
     Ring(f32, f32, f32, f32, u32),
     Line(f32, f32, f32, f32, f32, u32),
     Text { s: String, x: f32, y: f32, px: f32, col: u32, align: i32, face: i32 },
+    Image(f32, f32, f32, f32, f32, Arc<RgbaImage>),
 }
 
 struct Host {
@@ -118,7 +206,14 @@ struct Host {
     feed: Option<Arc<FeedShared>>,
     /// the setting holding the feed's key
     feed_key_setting: String,
+    /// true while `click` runs: `open_link` works only then
+    in_click: bool,
+    /// the last address `open_link` opened
+    opened: Option<String>,
 }
+
+/// A feed picture already scaled for the canvas: (the picture, device w, device h, scaled).
+type Scaled = (Arc<RgbaImage>, u32, u32, RgbaImage);
 
 pub struct Plugin {
     store: Store<Host>,
@@ -126,6 +221,8 @@ pub struct Plugin {
     hit: Option<TypedFunc<(f32, f32), i32>>,
     click: Option<TypedFunc<(f32, f32), ()>>,
     draggable: bool,
+    /// the last scaled feed picture, reused while picture and size stay the same
+    scaled: Option<Scaled>,
 }
 
 fn rgba(c: u32) -> Rgba {
@@ -257,6 +354,35 @@ fn linker(engine: &Engine) -> Result<Linker<Host>, wasmi::Error> {
     l.func_wrap("rwall", "feed_status", |c: Caller<'_, Host>| -> i32 {
         c.data().feed.as_ref().map_or(0, |f| f.status.load(Ordering::SeqCst))
     })?;
+    // api 4: the feed's picture, and its link opened from a click
+    l.func_wrap("rwall", "feed_image", |mut c: Caller<'_, Host>, x: f32, y: f32, w: f32, h: f32, r: f32| -> i32 {
+        let Some(img) = c.data().feed.as_ref().and_then(|f| f.image.lock().ok().and_then(|i| i.as_ref().map(|(_, img)| img.clone()))) else {
+            return 0;
+        };
+        if ![x, y, w, h, r].iter().all(|v| v.is_finite()) {
+            return 0;
+        }
+        if w < 1.0 || h < 1.0 {
+            return 1; // only asked whether there is one
+        }
+        c.data_mut().cmds.push(Cmd::Image(x, y, w.min(MAX_SIZE), h.min(MAX_SIZE), r, img));
+        1
+    })?;
+    l.func_wrap("rwall", "open_link", |mut c: Caller<'_, Host>| -> i32 {
+        let h = c.data();
+        if !h.in_click {
+            return 0;
+        }
+        let Some(f) = h.feed.as_ref() else { return 0 };
+        let body = f.body.lock().ok().and_then(|b| b.clone()).unwrap_or_default();
+        let Some(url) = feed_field(&body, "link").and_then(site_path).zip(origin(&f.url)).map(|(path, site)| format!("{site}{path}")) else {
+            return 0;
+        };
+        #[cfg(not(test))]
+        open_in_browser(url.clone());
+        c.data_mut().opened = Some(url);
+        1
+    })?;
     l.func_wrap("rwall", "log", |mut c: Caller<'_, Host>, ptr: i32, len: i32| {
         if let Some(s) = read_str(&c, ptr, len) {
             let logs = &mut c.data_mut().logs;
@@ -291,13 +417,14 @@ impl Plugin {
                 body: Mutex::new(None),
                 status: AtomicI32::new(0),
                 generation: AtomicU64::new(0),
+                image: Mutex::new(None),
             });
             let weak = Arc::downgrade(&shared);
             let needs_key = !feed_key_setting.is_empty();
             let _ = std::thread::Builder::new().name(format!("feed-{}", pkg.id)).spawn(move || feed_thread(weak, needs_key));
             shared
         });
-        let host = Host { size: (100.0, 100.0), cmds: Vec::new(), fonts, limits: StoreLimitsBuilder::new().memory_size(MEMORY).build(), logs: Vec::new(), options, defaults: pkg.manifest.settings.clone(), feed, feed_key_setting };
+        let host = Host { size: (100.0, 100.0), cmds: Vec::new(), fonts, limits: StoreLimitsBuilder::new().memory_size(MEMORY).build(), logs: Vec::new(), options, defaults: pkg.manifest.settings.clone(), feed, feed_key_setting, in_click: false, opened: None };
         let mut store = Store::new(&engine, host);
         store.limiter(|h| &mut h.limits);
         store.set_fuel(FUEL).map_err(|e| e.to_string())?;
@@ -308,7 +435,7 @@ impl Plugin {
         let hit = instance.get_typed_func::<(f32, f32), i32>(&store, "hit").ok();
         let click = instance.get_typed_func::<(f32, f32), ()>(&store, "click").ok();
         let init = instance.get_typed_func::<(), ()>(&store, "init").ok();
-        let mut p = Self { store, draw, hit, click, draggable: pkg.manifest.draggable };
+        let mut p = Self { store, draw, hit, click, draggable: pkg.manifest.draggable, scaled: None };
         if let Some(init) = init {
             p.refuel()?;
             init.call(&mut p.store, ()).map_err(|e| format!("init: {e}"))?;
@@ -359,6 +486,7 @@ impl Plugin {
         let h = self.store.data_mut();
         let (w, ht) = h.size;
         let mut c = Canvas::new(w, ht, fonts, s);
+        let scaled = &mut self.scaled;
         for cmd in h.cmds.drain(..) {
             match cmd {
                 Cmd::Rect(x, y, w, ht, r, col) => c.rrect(x, y, w, ht, r.clamp(0.0, w.min(ht) / 2.0), rgba(col)),
@@ -373,6 +501,16 @@ impl Plugin {
                         _ => x,
                     };
                     c.text(face(f), &t, x, y, px, rgba(col));
+                }
+                Cmd::Image(x, y, iw, ih, r, img) => {
+                    let (dw, dh) = ((iw * s).round().max(1.0) as u32, (ih * s).round().max(1.0) as u32);
+                    let fresh = !matches!(scaled, Some((i, w0, h0, _)) if Arc::ptr_eq(i, &img) && (*w0, *h0) == (dw, dh));
+                    if fresh {
+                        *scaled = Some((img.clone(), dw, dh, crate::widget::cover(&img, dw, dh)));
+                    }
+                    if let Some((_, _, _, pic)) = scaled.as_ref() {
+                        c.picture(pic, x, y, r.clamp(0.0, iw.min(ih) / 2.0));
+                    }
                 }
             }
         }
@@ -403,7 +541,10 @@ impl Plugin {
     pub fn click(&mut self, x: f32, y: f32) -> Result<(), String> {
         let Some(f) = self.click else { return Ok(()) };
         self.refuel()?;
-        f.call(&mut self.store, (x, y)).map_err(|e| format!("click: {e}"))
+        self.store.data_mut().in_click = true;
+        let done = f.call(&mut self.store, (x, y)).map_err(|e| format!("click: {e}"));
+        self.store.data_mut().in_click = false;
+        done
     }
 }
 
@@ -492,6 +633,90 @@ mod tests {
         assert_eq!(p.draw(&f, 1.0).unwrap().1, 50 + 1, "the body's length, ok");
         p.put_feed(3, Some("hello"));
         assert_eq!(p.draw(&f, 1.0).unwrap().1, 50 + 3, "key refused, older body kept");
+    }
+
+    /// A widget whose feed is https://savings.example/api/widget: `draw` shows the feed's
+    /// picture over the whole 40 x 30 canvas and returns what `feed_image` answered;
+    /// `click` calls `open_link` and keeps its answer at memory[0].
+    fn picture_widget(name: &str) -> Plugin {
+        let wat = r#"(module
+            (import "rwall" "size" (func $size (param f32 f32)))
+            (import "rwall" "feed_image" (func $img (param f32 f32 f32 f32 f32) (result i32)))
+            (import "rwall" "open_link" (func $open (result i32)))
+            (memory (export "memory") 1)
+            (func (export "draw") (result i32)
+              (call $size (f32.const 40) (f32.const 30))
+              (call $img (f32.const 0) (f32.const 0) (f32.const 40) (f32.const 30) (f32.const 0)))
+            (func (export "hit") (param f32 f32) (result i32) (i32.const 2))
+            (func (export "click") (param f32 f32) (i32.store (i32.const 0) (call $open)))
+            (func (export "opened") (result i32) (i32.load (i32.const 0))))"#;
+        let dir = std::env::temp_dir().join(format!("rwall-widget-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("widget.toml"), "name = \"p\"
+api = 4
+[feed]
+url = \"https://savings.example/api/widget\"
+").unwrap();
+        std::fs::write(dir.join("widget.wasm"), wat::parse_str(wat).unwrap()).unwrap();
+        Plugin::load_with(&widgetpack::load(&dir).unwrap(), None, toml::Table::new()).unwrap()
+    }
+
+    #[test]
+    fn feed_paths_stay_on_the_feed_site() {
+        assert_eq!(origin("https://saving.lorsothy.app/api/savings/widget"), Some("https://saving.lorsothy.app"));
+        assert_eq!(origin("https://host:8443?x"), Some("https://host:8443"));
+        assert_eq!(origin("http://host/x"), None);
+        assert_eq!(site_path(" /widget/island/round.jpg "), Some("/widget/island/round.jpg"));
+        for bad in ["//evil.example/x.jpg", "https://evil.example/x.jpg", "/a/../b", "/x?y=1", "x.jpg", "/a b", "/@evil", ""] {
+            assert_eq!(site_path(bad), None, "{bad}");
+        }
+        assert_eq!(feed_field("ok=1
+image=/a.jpg
+images=no", "image"), Some("/a.jpg"));
+    }
+
+    #[test]
+    fn the_feed_picture_is_drawn_once_fetched() {
+        let f = fonts();
+        let mut p = picture_widget("picture");
+        assert_eq!(p.draw(&f, 1.0).unwrap().1, 0, "no picture yet: the widget draws its own");
+        let mut pic = RgbaImage::from_pixel(80, 40, image::Rgba([0, 0, 255, 255]));
+        for y in 0..40 {
+            for x in 20..60 {
+                pic.put_pixel(x, y, image::Rgba([255, 0, 0, 255]));
+            }
+        }
+        let feed = p.store.data().feed.clone().unwrap();
+        *feed.image.lock().unwrap() = Some(("/a.jpg".into(), Arc::new(pic)));
+        let (img, answer) = p.draw(&f, 2.0).unwrap();
+        assert_eq!(answer, 1);
+        assert_eq!(img.dimensions(), (80, 60));
+        // 80 x 40 covers 80 x 60 by growing to 120 x 60 and cutting 20 px off each side:
+        // the red middle stays in the middle, the blue sides shrink to 10 px strips
+        assert_eq!(img.get_pixel(40, 30).0, [255, 0, 0, 255]);
+        assert_eq!(img.get_pixel(2, 30).0, [0, 0, 255, 255]);
+        assert_eq!(img.get_pixel(20, 30).0, [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn the_link_opens_only_from_a_click_and_only_on_the_feed_site() {
+        let f = fonts();
+        let mut p = picture_widget("link");
+        p.put_feed(1, Some("ok=1
+link=/tree
+"));
+        p.draw(&f, 1.0).unwrap();
+        assert_eq!(p.store.data().opened, None, "drawing never opens it");
+        assert_eq!(p.hit(1.0, 1.0).unwrap(), Hit::Click);
+        p.click(1.0, 1.0).unwrap();
+        assert_eq!(p.store.data().opened.as_deref(), Some("https://savings.example/tree"));
+
+        p.store.data_mut().opened = None;
+        p.put_feed(1, Some("ok=1
+link=//evil.example/tree
+"));
+        p.click(1.0, 1.0).unwrap();
+        assert_eq!(p.store.data().opened, None, "another site is refused");
     }
 
     #[test]

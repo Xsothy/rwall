@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 /// The interface version this rwall implements (`api` in widget.toml).
 /// 2 added internet time, time zones and settings (`utc_ms`, `zone`, `sync`, `setting`).
 /// 3 added a feed: one HTTPS URL from widget.toml that rwall fetches for it (`feed`, `feed_status`).
-pub const API: u32 = 3;
+/// 4 added the feed's picture and link: paths on the feed's own site (`feed_image`, `open_link`).
+pub const API: u32 = 4;
 
 /// `[feed]` in widget.toml (api 3): rwall fetches this one URL every `minutes` and hands the
 /// widget the text. The widget itself still has no network and can't change the URL.

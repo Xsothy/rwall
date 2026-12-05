@@ -213,6 +213,23 @@ impl<'f> Canvas<'f> {
         }
     }
 
+    /// Draws `pic` (already `cover`ed to its device size) with its top left at (x, y) design
+    /// units and corners rounded by `r`.
+    pub fn picture(&mut self, pic: &RgbaImage, x: f32, y: f32, r: f32) {
+        let (ox, oy) = ((x * self.s).round() as i32, (y * self.s).round() as i32);
+        let (w, h, r) = (pic.width() as f32, pic.height() as f32, r * self.s);
+        for (px, py, p) in pic.enumerate_pixels() {
+            let qx = (px as f32 + 0.5 - w / 2.0).abs() - (w / 2.0 - r);
+            let qy = (py as f32 + 0.5 - h / 2.0).abs() - (h / 2.0 - r);
+            let d = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - r;
+            let cov = (0.5 - d).clamp(0.0, 1.0);
+            if cov > 0.0 && p[3] > 0 {
+                let col = [p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0, p[3] as f32 / 255.0];
+                self.blend(ox + px as i32, oy + py as i32, cov, col);
+            }
+        }
+    }
+
     /// Premultiplied "over" blend of `col` at coverage `cov`.
     fn blend(&mut self, x: i32, y: i32, cov: f32, col: Rgba) {
         if x < 0 || y < 0 || x >= self.img.width() as i32 || y >= self.img.height() as i32 {
@@ -225,6 +242,17 @@ impl<'f> Canvas<'f> {
         }
         p[3] = (a * 255.0 + p[3] as f32 * (1.0 - a)).round().min(255.0) as u8;
     }
+}
+
+/// `src` scaled to fill `w` x `h` pixels, keeping its shape: the overflow is cut off evenly
+/// on both sides (like CSS `object-fit: cover`).
+pub(crate) fn cover(src: &RgbaImage, w: u32, h: u32) -> RgbaImage {
+    let (sw, sh) = (src.width().max(1) as f32, src.height().max(1) as f32);
+    let k = (w as f32 / sw).max(h as f32 / sh);
+    let (cw, ch) = ((w as f32 / k).round().clamp(1.0, sw) as u32, (h as f32 / k).round().clamp(1.0, sh) as u32);
+    let (cx, cy) = ((src.width() - cw) / 2, (src.height() - ch) / 2);
+    let crop = image::imageops::crop_imm(src, cx, cy, cw, ch).to_image();
+    image::imageops::resize(&crop, w, h, image::imageops::FilterType::CatmullRom)
 }
 
 fn icon(code: i64, day: bool) -> char {
