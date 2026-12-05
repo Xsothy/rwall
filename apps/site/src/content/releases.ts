@@ -17,10 +17,10 @@ export const releases: Release[] = [
     date: '2026-12-05',
     title: '🖼️ RWall 0.10.1 — Widgets with pictures, and quieter small updates',
     file: 'rwall-setup-0.10.1.exe',
-    sizeBytes: 0, // filled by: node scripts/release.mjs prepare
-    sha256: '', // filled by: node scripts/release.mjs prepare
+    sizeBytes: 19822890,
+    sha256: '9f599699242d9e1ef130019bf853f575c38b5d2f2b856edceda749a1f07bd7df',
     // the update-only installer, for RWall 0.9.4 and newer (filled by prepare)
-    patch: { file: 'rwall-update-0.10.1.exe', sizeBytes: 0, sha256: '', from: '0.9.4' },
+    patch: { file: 'rwall-update-0.10.1.exe', sizeBytes: 12021945, sha256: '2858ff93144fdd5492035a115c79293a9a1d2699be7eedae66b690bb3ce0781e', from: '0.9.4' },
     kickstart: [
       'Update the **Savings** widget in **Settings → Widgets** to see your tree as the app shows it.',
       'Don’t want to hear about every small fix? Press **Skip small updates** when RWall offers one, or turn off **Tell me about small updates** on the **Updates** page.',
