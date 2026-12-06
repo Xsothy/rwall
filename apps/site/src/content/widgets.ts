@@ -41,12 +41,13 @@ export const widgets: Widget[] = [
   },
   {
     // Lives with the Lorsothy Savings app (saving-plan/rwall-widget/savings), not in RWall.
-    // api 3: RWall fetches its [feed] (the savings API) every 10 minutes with the widget key.
+    // api 4 (feed picture, open link: RWall 0.10.1+): RWall fetches its [feed] (the savings API)
+    // every 10 minutes with the widget key.
     id: 'savings',
     name: 'Savings',
     description:
-      'Your Lorsothy Savings tree, growing on a floating moss island on your desktop. Shows the tree only, never amounts. Drag it anywhere.',
-    version: '1.2.0',
+      'Your Lorsothy Savings tree on its floating moss island: the same picture the app shows. Shows the tree only, never amounts. Drag it anywhere; View tree opens it in your browser.',
+    version: '1.3.0',
     // widget.toml says author = "rwall"
     author: 'RWall',
     draggable: true,
@@ -59,11 +60,12 @@ export const widgets: Widget[] = [
         help: 'In the savings app (saving.lorsothy.app), signed in: Plans -> Desktop widget -> Make a widget key, then paste it here.',
       },
     ],
-    file: 'rwall-widget-savings-1.2.0.zip',
-    sizeBytes: 22390,
-    sha256: 'f4e5b91914b003b6bc7a82dc3b3524d745e011a987013af16091e0455823eacd',
+    file: 'rwall-widget-savings-1.3.0.zip',
+    sizeBytes: 23409,
+    sha256: '5da359cc7fcd18950eca26ea0adbf8e93a8bd7f17815b75768219c363c5ad2c9',
     // the real widget.wasm drawn with sample data, over the Turquoise lake sanctuary
     thumb: '/media/features/widget-savings.webp',
+    minVersion: '0.10.1',
     bundled: false,
   },
 ]

@@ -16,12 +16,12 @@ Dokploy app (`server/stats/Dockerfile`).
 |---|---|---|---|
 | 1 | Set the version everywhere | `node scripts\version.mjs x.y.z` | `node scripts\version.mjs` (no arg) says all files agree |
 | 2 | Write the release entry | `apps\site\src\content\releases.ts`: fill every `TODO(release)` (date, title, sections, kickstart); add the `patch: {…}` line. `downloads.ts`: add `updater('x.y.z')` next to `installer('x.y.z')` | First 3 changelog lines are the most important (they show in the app's update banner) |
-| 3 | Build + sign the installer | SignPath: commit, `git push origin main`, `git tag vx.y.z`, `git push origin vx.y.z`, approve both signing requests, then `gh release download vx.y.z --repo Xsothy/rwall --pattern "rwall-setup-*" --dir installer\output --clobber`. Own cert: `installer\build-setup.cmd` | Ends with "Done, signed" / Actions green |
+| 3 | Build the installer | Today (no certificate yet): `installer\build-setup.cmd` builds unsigned, then use `prepare --allow-unsigned` in step 4. Later, SignPath: commit, `git push origin main`, `git tag vx.y.z`, `git push origin vx.y.z`, approve both signing requests, then `gh release download vx.y.z --repo Xsothy/rwall --pattern "rwall-setup-*" --dir installer\output --clobber`. Own cert: `installer\build-setup.cmd` | Ends with "Done, signed" / Actions green |
 | 4 | Measure + sign the update file | `node scripts\release.mjs prepare` → `manifest` → `sign --key <key outside git>` → `verify` | `verify` passes. Changed `releases.ts` afterwards? Redo `manifest`, `sign`, `verify` |
 | 5 | Upload to R2 (bucket `lorsothy`), as **new** files | `rwall/installers/rwall-setup-x.y.z.exe` (+ `.sha256`), `rwall/installers/rwall-update-x.y.z.exe` (+ `.sha256`) | Download `https://s3.lorsothy.app/rwall/installers/rwall-setup-x.y.z.exe`; its SHA256 equals `sha256` in `apps\site\public\update\latest.json` |
 | 6 | Test the build locally | `npm run site:typecheck` then `npm run site:build` then `npm --prefix apps\site run preview` | Build passes (it refuses an unsigned or wrong `latest.json`); open `/releases/x.y.z` and `/update/latest.json` locally |
 | 7 | Commit + push | commit `releases.ts`, `downloads.ts`, `apps/site/public/update/latest.json(.sig)` and the version files; `git push origin main` | `git status` clean |
-| 8 | Deploy the site | Dokploy → the site app → **Deploy** (or it auto-deploys on push, if that is turned on) | Dokploy build log green |
+| 8 | Deploy the site | Automatic: Dokploy deploys on every push to `main` (about 5–10 min) | `/update/latest.json` shows the new version |
 | 9 | Check live | see "After every deploy" below, plus `https://rwall.lorsothy.app/update/latest.json` shows `x.y.z` | |
 | 10 | Publish | SignPath: `gh release edit vx.y.z --repo Xsothy/rwall --draft=false`. Submit the installer at microsoft.com/wdsi/filesubmission. Post on Telegram | |
 
@@ -38,7 +38,7 @@ RWall 0.8.0+ starts offering the update, and its download must already exist.
 | 2 | New theme or widget pack? | build it (`npm --prefix apps\site run themes` / `widgets`), upload the zip to R2 as a **new** file (`rwall/themes/`, `rwall/widgets/`, `rwall/addons/`), add it to `downloads.ts` + `themes.ts`/`widgets.ts`, then `npm --prefix apps\site run hash-packs` |
 | 3 | Test locally | `npm run site:typecheck`, `npm run site:build`, `npm --prefix apps\site run preview` |
 | 4 | Commit + push | `git push origin main` |
-| 5 | Deploy | Dokploy → site app → **Deploy** |
+| 5 | Deploy | Automatic on push to `main` (about 5–10 min) |
 | 6 | Check live | "After every deploy" below; for a pack, also `https://rwall.lorsothy.app/catalog.json` |
 
 No signing key is needed: an ordinary build only checks that the committed `latest.json` is still

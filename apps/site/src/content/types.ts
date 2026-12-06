@@ -243,6 +243,8 @@ export type Widget = {
   sha256?: string
   /** picture for the catalog (a path under /public); the Settings widgets page until the widget has its own */
   thumb?: string
+  /** oldest RWall that can run it (catalog.json `min_version`; default 0.9.0) */
+  minVersion?: string
 
   /** true when the RWall installer already puts it in the widgets folder */
   bundled: boolean
