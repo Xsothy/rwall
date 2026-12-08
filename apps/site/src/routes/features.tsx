@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { FeatureSection } from '../components/FeatureSection'
+import { FeatureSection, featureIconPath } from '../components/FeatureSection'
 import { features } from '../content/features'
 import { seo } from '../lib/seo'
 
@@ -17,16 +17,23 @@ function Features() {
       </nav>
       <header className="page-head">
         <p className="eyebrow">Features</p>
-        <h1>Everything it does, and how it was built.</h1>
-        <p className="lede">Open a walkthrough to see how a feature works, and how it was built, step by step.</p>
+        <h1>Everything that moves, up close.</h1>
+        <p className="meta mono-num">
+          <span>{features.length} capabilities</span>
+          <span className="sep" aria-hidden="true">·</span>
+          <span>Live clips &amp; step-by-step walkthroughs</span>
+        </p>
       </header>
       {features.length ? (
         <>
           <nav className="jump" aria-label="Features">
-            <ul>
+            <ul className="icon-jump">
               {features.map((f) => (
                 <li key={f.slug}>
                   <a href={`#${f.slug}`} className="chip">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d={featureIconPath(f.slug)} />
+                    </svg>
                     {f.title}
                   </a>
                 </li>

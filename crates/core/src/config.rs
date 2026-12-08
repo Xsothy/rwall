@@ -29,8 +29,6 @@ pub struct Effects {
     pub trees: f32,
     /// the picture's pixel-art grid: how many art pixels tall it is (motion snaps to it)
     pub pixel_rows: f32,
-    /// curling breeze ribbons sweeping across the scene when wind is strong
-    pub wind_gusts: bool,
 }
 
 impl Default for Effects {
@@ -40,7 +38,7 @@ impl Default for Effects {
             hue: 0.0, saturation: 1.0, brightness: 1.0, glow: 0.2, sweep: 0.15, vignette: 0.35,
             chroma: 0.0, grain: 0.03, particles: "fireflies".into(), amount: 120, size: 1.0,
             fall_speed: 1.0, wind: 0.2, color: "#ffe9a8".into(), lightning: 0.0,
-            water: 0.5, trees: 0.5, pixel_rows: 270.0, wind_gusts: true,
+            water: 0.5, trees: 0.5, pixel_rows: 270.0,
         }
     }
 }
@@ -374,7 +372,7 @@ fall_speed = 2.8
 wind = -0.9
 color = "#c0d0f0"
 saturation = 0.95
-vignette = 0.38
+vignette = 0.6
 sweep = 0.0
 lightning = 0.8
 "##;
@@ -403,7 +401,6 @@ preset = "fireflies"
 # water = 0.5          # ponds ripple, sparkle  0..1
 # trees = 0.5          # trees sway in the wind 0..1
 # pixel_rows = 270     # art pixels in the picture's height (motion moves whole art pixels)
-# wind_gusts = true    # curling breeze ribbons sweeping across strong wind
 # hue = 0.0            # hue cycling            0..1
 # saturation = 1.0     #                        0..2
 # brightness = 1.0     #                        0.3..1.7
@@ -440,8 +437,8 @@ min_rain_mm_per_hour = 1.0  # lighter drizzle shows as cloudy (forecast models o
 station = ""                 # "" = nearest airport, or an ICAO code like "VDTI", or "off"
 station_max_km = 10
 observation_max_minutes = 90
-simulate = "live"        # try a look: live | clear | rain | storm | snow (also on the widget)
-# Pick your own preset per condition (built-in: sunny night rain snowfall storm):
+simulate = "live"        # try a look: live | clear | cloudy | rain | storm | fog | snow (also on the widget)
+# Pick your own preset per condition (built-in: sunny night cloudy fog rain snowfall storm):
 # rain = "rain"
 # clear_night = "fireflies"
 
@@ -488,12 +485,12 @@ cloud_shadows = 1.0      # their strength
 # A pixel counts as shadow or highlight by its own brightness mixed with its surroundings',
 # so lit windows at night keep their glow. Weather looks can be tried with the widget chips.
 # [tone.storm]
-# shadows = -8         # -100..100  + lifts the dark areas, - deepens them
-# highlights = -50     # -100..100  - pulls the bright (sunlit) areas down, + boosts them
-# tone = 80            #    0..100  how far into the midtones they reach
+# shadows = -18        # -100..100  + lifts the dark areas, - deepens them
+# highlights = -95     # -100..100  - pulls the bright (sunlit) areas down, + boosts them
+# tone = 90            #    0..100  how far into the midtones they reach
 # local = 60           #    0..100  0 = judge each pixel alone, 100 = by its surroundings
-# night = 25           #    0..100  strength at night, in % (the night picture is already dark)
-# also [tone.rain] (-4 / -38), [tone.snow] (10 / 0)
+# night = 30           #    0..100  strength at night, in % (the night picture is already dark)
+# also [tone.cloudy] (-5 / -30), [tone.rain] (-12 / -85), [tone.fog] (0 / -30), [tone.snow] (10 / 0)
 
 # Weather panel in a corner of `monitor`. Click Auto/Day/Night on it (on the desktop) to switch.
 [widget]

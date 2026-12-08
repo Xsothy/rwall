@@ -5,16 +5,15 @@ import { site } from '../content/site'
 import { latestRelease } from '../lib/format'
 import { ThemeToggle } from './ThemeToggle'
 
-/** The main links, in the header row. */
+/** Primary navigation links (concise single-line labels). */
 const MAIN = [
-  { to: '/', label: 'Home' },
   { to: '/themes', label: 'Themes' },
   { to: '/widgets', label: 'Widgets' },
   { to: '/features', label: 'Features' },
   { to: '/releases', label: 'Releases' },
 ] as const
 
-/** Under "More". (Install is the Download button; every page is also in the footer.) */
+/** Secondary pages under "More" on desktop and inline in the mobile drawer. */
 const MORE = [
   { to: '/roadmap', label: 'Roadmap', note: 'What is coming next' },
   { to: '/origin', label: 'Origin', note: 'How RWall started, sources and credits' },
@@ -40,98 +39,162 @@ function useDismiss(open: boolean, close: (refocus: boolean) => void, ref: React
 }
 
 export function SiteHeader() {
-  const [open, setOpen] = useState(false) // the phone menu
-  const [more, setMore] = useState(false) // the More list (wide screens)
+  const [open, setOpen] = useState(false)
+  const [more, setMore] = useState(false)
   const path = useRouterState({ select: (s) => s.location.pathname })
   const hash = useRouterState({ select: (s) => s.location.hash })
+
   useEffect(() => {
     setOpen(false)
     setMore(false)
   }, [path, hash])
 
+  useEffect(() => {
+    document.body.classList.toggle('drawer-open', open)
+    return () => document.body.classList.remove('drawer-open')
+  }, [open])
+
   const btn = useRef<HTMLButtonElement>(null)
-  const row = useRef<HTMLDivElement>(null)
-  useDismiss(open, (refocus) => {
-    setOpen(false)
-    if (refocus) btn.current?.focus()
-  }, row)
   const moreBtn = useRef<HTMLButtonElement>(null)
   const moreBox = useRef<HTMLLIElement>(null)
-  useDismiss(more, (refocus) => {
-    setMore(false)
-    if (refocus) moreBtn.current?.focus()
-  }, moreBox)
+  useDismiss(
+    more,
+    (refocus) => {
+      setMore(false)
+      if (refocus) moreBtn.current?.focus()
+    },
+    moreBox,
+  )
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        btn.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
 
   const inMore = MORE.some((p) => path === p.to || path.startsWith(p.to + '/'))
   const latest = latestRelease(releases)
 
   return (
-    <header className="site-header">
-      <div className="wrap header-row" ref={row}>
-        <Link to="/" activeOptions={{ exact: true }} className="brand" aria-label={`${site.name} home`}>
-          <img src="/brand-64.png" alt="" width={32} height={32} />
-          <span>
+    <>
+      <header className="site-header">
+        <div className="wrap header-row">
+          {/* Zone 1: Clean single-line brand lockup */}
+          <Link to="/" activeOptions={{ exact: true, includeSearch: false, includeHash: false }} className="brand" aria-label={`${site.name} home`}>
+            <img src="/brand-64.png?v=2" alt="" width={28} height={28} />
             <b>{site.name}</b>
-            <small>{site.expanded}</small>
-          </span>
-        </Link>
-        <button
-          ref={btn}
-          type="button"
-          className="menu-btn"
-          aria-expanded={open}
-          aria-controls="site-nav"
-          onClick={() => setOpen((o) => !o)}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            {open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-          </svg>
-          <span className="sr-only">Menu</span>
-        </button>
-        <nav id="site-nav" className={open ? 'site-nav open' : 'site-nav'} aria-label="Main">
-          <ul>
-            {MAIN.map((p) => (
-              <li key={p.to}>
-                <Link to={p.to} activeProps={{ 'aria-current': 'page' }} activeOptions={{ exact: p.to === '/' }}>
-                  {p.label}
-                </Link>
+          </Link>
+
+          {/* Zone 2: Clean typographic navigation links */}
+          <nav className="site-nav-desktop" aria-label="Main">
+            <ul>
+              {MAIN.map((p) => (
+                <li key={p.to}>
+                  <Link to={p.to} activeProps={{ 'aria-current': 'page' }}>
+                    {p.label}
+                  </Link>
+                </li>
+              ))}
+              <li className="nav-more" ref={moreBox}>
+                <button
+                  ref={moreBtn}
+                  type="button"
+                  className={inMore ? 'more-btn here' : 'more-btn'}
+                  aria-expanded={more}
+                  aria-controls="nav-more-list"
+                  onClick={() => setMore((m) => !m)}
+                >
+                  More
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+                <ul id="nav-more-list" className={more ? 'more-list open' : 'more-list'}>
+                  {MORE.map((p) => (
+                    <li key={p.to}>
+                      <Link to={p.to} activeProps={{ 'aria-current': 'page' }}>
+                        <b>{p.label}</b>
+                        <small>{p.note}</small>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </li>
-            ))}
-            <li className="nav-more" ref={moreBox}>
-              <button
-                ref={moreBtn}
-                type="button"
-                className={inMore ? 'more-btn here' : 'more-btn'}
-                aria-expanded={more}
-                aria-controls="nav-more-list"
-                onClick={() => setMore((m) => !m)}
-              >
-                More
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-              {/* On a phone this list is always shown, as part of the open menu. */}
-              <ul id="nav-more-list" className={more ? 'more-list open' : 'more-list'}>
-                {MORE.map((p) => (
-                  <li key={p.to}>
-                    <Link to={p.to} activeProps={{ 'aria-current': 'page' }}>
-                      <b>{p.label}</b>
-                      <small>{p.note}</small>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          </ul>
-          <ThemeToggle />
-          {latest ? (
-            <Link to="/releases/$version" params={{ version: latest.version }} className="btn primary small header-dl">
-              Download {latest.version}
+            </ul>
+          </nav>
+
+          {/* Zone 3: Primary action + theme toggle + mobile menu trigger */}
+          <div className="header-actions">
+            <ThemeToggle />
+            {latest ? (
+              <Link to="/releases/$version" params={{ version: latest.version }} className="btn primary small header-dl">
+                Download {latest.version}
+              </Link>
+            ) : null}
+            <button
+              ref={btn}
+              type="button"
+              className="menu-btn"
+              aria-expanded={open}
+              aria-controls="mobile-drawer"
+              onClick={() => setOpen((o) => !o)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+              </svg>
+              <span className="sr-only">Menu</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile slide-over drawer (like lorsothy.app) */}
+      <div
+        className={open ? 'drawer-backdrop open' : 'drawer-backdrop'}
+        aria-hidden={!open}
+        onClick={() => setOpen(false)}
+      />
+      <aside id="mobile-drawer" className={open ? 'drawer open' : 'drawer'} aria-label="Mobile navigation" aria-hidden={!open}>
+        <div className="drawer-head">
+          <Link to="/" activeOptions={{ exact: true, includeSearch: false, includeHash: false }} className="brand" onClick={() => setOpen(false)}>
+            <img src="/brand-64.png?v=2" alt="" width={26} height={26} />
+            <b>{site.name}</b>
+          </Link>
+          <button type="button" className="menu-btn drawer-close" onClick={() => setOpen(false)} aria-label="Close menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        <nav className="drawer-nav" aria-label="Mobile menu">
+          <Link to="/" activeOptions={{ exact: true, includeSearch: false, includeHash: false }} activeProps={{ 'aria-current': 'page' }}>
+            Home
+          </Link>
+          {MAIN.map((p) => (
+            <Link key={p.to} to={p.to} activeProps={{ 'aria-current': 'page' }}>
+              {p.label}
             </Link>
-          ) : null}
+          ))}
+          {MORE.map((p) => (
+            <Link key={p.to} to={p.to} activeProps={{ 'aria-current': 'page' }}>
+              {p.label}
+            </Link>
+          ))}
         </nav>
-      </div>
-    </header>
+        {latest ? (
+          <div className="drawer-foot">
+            <Link to="/releases/$version" params={{ version: latest.version }} className="btn primary">
+              Download RWall {latest.version}
+            </Link>
+          </div>
+        ) : null}
+      </aside>
+    </>
   )
 }

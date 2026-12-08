@@ -109,9 +109,6 @@ pub fn status_json(s: &UpdateState, check: bool, placeholder: bool, current: &st
         "offer": live && upd::offer(s, current, now),
         "urgent": live && newer && upd::urgent(s, current),
         "skipped": s.skipped,
-        "skip_patches": s.skip_patches,
-        // the newest is only a small update (0.0.x) on top of this version
-        "patch_only": s.latest.as_ref().is_some_and(|m| upd::is_patch_only(&m.version, current)),
         "last_check": s.last_check,
         "last_attempt": s.last_attempt,
         "last_error": s.last_error.as_deref().map(plain_error),
@@ -193,14 +190,6 @@ pub fn update_skip(app: State<App>) -> Result<Value, String> {
             s.skip(&v);
         }
     })?;
-    Ok(status_of(&app))
-}
-
-/// "Skip small updates" (on) in the popup, or the switch on the Updates page (both ways):
-/// updates that only change the last number (0.10.0 -> 0.10.1) are not announced.
-#[tauri::command]
-pub fn update_skip_patches(app: State<App>, on: bool) -> Result<Value, String> {
-    UpdateState::modify(&state_path(&app), |s| s.skip_patches = on)?;
     Ok(status_of(&app))
 }
 

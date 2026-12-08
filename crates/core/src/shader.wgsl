@@ -12,7 +12,7 @@ struct U {
   g_contrast: f32, g_sat: f32, g_haze: f32, _p0: f32,
   tone: vec4f,              // shadows, highlights (-1..1), tonal width, local (0..1)
   cloud: vec4f,             // cloud shadows: coverage (0..1), darkness, drift x, drift y
-  opt: vec4f,               // x: fast sampling, y: wind_gusts toggle (1 = show curling breeze ribbons)
+  opt: vec4f,               // x: fast sampling (1 = read the picture once when there's no colour fringe)
   horizon: vec4f,           // where the sky ends in the night/dawn/day/dusk picture (0 = no sky)
   nature: vec4f,            // pond water (0..1), trees (0..1; posed on the CPU, sway.rs), wind, art pixel rows
 };
@@ -132,7 +132,6 @@ fn hue_rot(c: vec3f, a: f32) -> vec3f {
   // heat haze: strong wind breaks the shimmer up
   p.x += u.heat * 0.006 * sin(p.y * 90.0 + t * 6.0) * smoothstep(0.0, 0.5, uv.y) * (1.0 - smoothstep(0.3, 1.5, abs(u.nature.z)));
   p += 0.5;
-  let p_scene = p;
   // nature: SpriteCook's pixel-art formulas (pixel-art-trees-wind-animation and
   // pixel-art-pond-water-reflections-ripples), on the scene's mask. Everything moves by
   // WHOLE art pixels (u.nature.w = art pixels in the picture's height), never smeared.
@@ -157,15 +156,12 @@ fn hue_rot(c: vec3f, a: f32) -> vec3f {
     if (mm.r > 0.5 && u.nature.x > 0.001) {
       let deep = clamp((mm.a - 0.5) * 2.0, 0.0, 1.0);   // 0 at the shore .. 1 open water
       let shore_px = deep * 7.0;                          // ~art pixels from the shore
-      let hz = dot(u.w, u.horizon);
-      let depth_t = select(clamp(p.y, 0.0, 1.0), clamp((p.y - hz) / max(1.0 - hz, 0.25), 0.0, 1.0), hz > 0.05);
-      let persp = mix(select(0.80, 0.58, hz > 0.05), select(1.18, 1.35, hz > 0.05), depth_t);
       let ws = 2.0 * u.nature.x;                          // water = 0.5 is the article's size
       let cell_t = t * min(ws, 1.5);
-      // --- row wobble: whole pixels, 0 by the shore, scaled gently by perspective ---
+      // --- row wobble: whole pixels, 0 by the shore, 1 px, 2 px in open water ---
       let row = floor(A.y);
       let wmax = select(select(0.0, 1.0, shore_px > 3.0), 2.0, shore_px > 6.0);
-      let wob = round(wmax * persp * min(ws, 1.0) * sin(6.2832 * cell_t / 2.5 + row * 0.7 + hash(vec2f(row, 3.0)) * 6.2832));
+      let wob = round(wmax * min(ws, 1.0) * sin(6.2832 * cell_t / 2.5 + row * 0.7 + hash(vec2f(row, 3.0)) * 6.2832));
       let d = vec2f(wob, 0.0) * art;
       if (textureSampleLevel(motion_tex, smp, p - d, 0.0).r > 0.5) { p -= d; }
       let P = floor(p / art);   // this pixel, in whole art pixels
@@ -181,20 +177,21 @@ fn hue_rot(c: vec3f, a: f32) -> vec3f {
         if (life < 1.0) {
           let c0 = floor(gc * vec2f(16.0, 6.0) + vec2f(3.0 + hash(gc + 1.0) * 10.0, 1.0 + hash(gc + 2.0) * 4.0));
           let e = P - c0;
-          let ex = abs(e.x) / persp;
+          let ex = abs(e.x);
           let stage = floor(life * 5.0);
           var on = false;
           if (e.y == 0.0) {
-            if (stage == 0.0) { on = ex < 0.75; }
-            else if (stage == 1.0) { on = ex <= 1.1; }
-            else if (stage == 2.0) { on = ex <= 2.1; }
-            else if (stage == 3.0) { on = ex <= 2.1 && ex >= 0.8; }
-            else { on = abs(ex - 2.0) < 0.6; }
+            if (stage == 0.0) { on = ex == 0.0; }
+            else if (stage == 1.0) { on = ex <= 1.0; }
+            else if (stage == 2.0) { on = ex <= 2.0; }
+            else if (stage == 3.0) { on = ex <= 2.0 && ex >= 1.0; }
+            else { on = ex == 2.0; }
           }
           if (on) { glint = 1.0; }
         }
       }
-      // --- drop ripples: auto-perspective ring bumps (smaller far away, bigger up close) ---
+      // --- drop ripples: a ring every so often, 5 frames x 0.2 s, radii (1,0) (2,1) (4,2)
+      // (6,3) (8,4); the last two keep only the top and bottom arcs and dim ---
       let rc = floor(P / vec2f(30.0, 14.0));
       let rr = hash(rc + 71.0);
       if (rr < 0.5 && shore_px > 4.0) {
@@ -203,26 +200,31 @@ fn hue_rot(c: vec3f, a: f32) -> vec3f {
           let f = floor(life * 5.0);
           var rxs = array<f32, 5>(1.0, 2.0, 4.0, 6.0, 8.0);
           var rys = array<f32, 5>(0.0, 1.0, 2.0, 3.0, 4.0);
-          let rx = rxs[u32(f)] * persp;
-          let ry = rys[u32(f)] * persp;
+          let rx = rxs[u32(f)];
+          let ry = rys[u32(f)];
           let c0 = floor(rc * vec2f(30.0, 14.0) + vec2f(8.0 + hash(rc + 4.0) * 14.0, 5.0 + hash(rc + 6.0) * 4.0));
           let e = P - c0;
           var ring = false;
-          if (ry < 0.5) { ring = abs(e.y) < 0.6 && abs(abs(e.x) - rx) < 0.6; }
+          if (ry == 0.0) { ring = e.y == 0.0 && abs(e.x) == rx; }
           else {
             let v = sqrt((e.x / rx) * (e.x / rx) + (e.y / ry) * (e.y / ry));
-            ring = abs(v - 1.0) * rx < 0.65 * persp && (f < 3.0 || abs(e.y) >= ry * 0.6);
+            ring = abs(v - 1.0) * rx < 0.6 && (f < 3.0 || abs(e.y) >= ry * 0.6);
           }
           if (ring) { glint = max(glint, select(0.45, 0.8, f < 3.0)); }
         }
       }
-      // --- rain: every drop that hits the pond rings out (like daniildesigns' rainy pond),
-      // scaled smoothly by perspective so foreground splashes look bigger than distant ones ---
+      // --- rain: every drop that hits the pond rings out (like daniildesigns' rainy pond):
+      // hand-drawn frames 0.1 s each, a splash pixel, two pixels either side, flat rings
+      // 5 x 3, 7 x 3, 9 x 5, 11 x 5, pale and see-through, the last two breaking into dots as
+      // they fade. Each 16 x 8 px patch gets a drop now and then, somewhere new each time;
+      // how often follows how hard it rains (steady rain: ~1 ring per 300 px^2 of pond). On
+      // the surface, so not shifted by the rows' wobble (that would tear the rings apart) ---
       if (rainfall > 0.0 && shore_px > 1.5) {
         let cs = vec2f(16.0, 8.0);
         let S = floor(A);
         let home = floor(S / cs);
         var lit = array<f32, 6>(0.85, 0.7, 0.6, 0.5, 0.4, 0.3);
+        // a ring reaches 5 px out, so the patches next door can ring here too
         for (var j = -1; j <= 1; j++) {
           for (var i = -1; i <= 1; i++) {
             let cell = home + vec2f(f32(i), f32(j));
@@ -233,8 +235,8 @@ fn hue_rot(c: vec3f, a: f32) -> vec3f {
             if (life >= 0.6) { continue; }
             let f = u32(floor(life / 0.1));
             let c0 = floor(cell * cs + vec2f(hash(cell + n * 3.7 + 1.0), hash(cell + n * 5.1 + 2.0)) * cs);
-            let a = floor(abs(S - c0) / persp + 0.25);
-            let odd = (u32(abs(S.x - c0.x) + abs(S.y - c0.y)) & 1u) == 1u;
+            let a = abs(S - c0);
+            let odd = (u32(a.x + a.y) & 1u) == 1u;
             var on = false;
             switch f {
               case 0u: { on = a.x == 0.0 && a.y == 0.0; }
@@ -248,14 +250,14 @@ fn hue_rot(c: vec3f, a: f32) -> vec3f {
           }
         }
       }
-      // --- lapping: auto-perspective dashes off ground-level shores (skipped near Tree crowns),
-      // or explicit painted magenta lines when provided ---
-      let lap_glint = 0.6 * (1.0 - 0.45 * rainfall);
+      // --- lapping: short light dashes 2 px off the shore, stepping to 3 px and back twice
+      // per 5 s loop, moving along the shore ---
+      // A mask with magenta lapping lines (motion.rs: green 0..0.6 off the falls) gets dashes
+      // only along those lines instead, as wide as painted
       if (mm.b < 0.1 && mm.g > 0.8) {
-        let lap_at = (2.0 + step(0.5, fract(cell_t / 2.5))) * clamp(persp, 0.65, 1.3);
-        let dash_len = 7.0 * persp;
-        if (abs(shore_px - lap_at) < 0.5 * clamp(persp, 0.75, 1.35) && fract((P.x + 0.5 * P.y) / dash_len - cell_t / 2.5) < 0.5) {
-          glint = max(glint, lap_glint);
+        let lap_at = 2.0 + step(0.5, fract(cell_t / 2.5));
+        if (abs(shore_px - lap_at) < 0.5 && fract((P.x + 0.5 * P.y) / 7.0 - cell_t / 2.5) < 0.5) {
+          glint = max(glint, 0.6);
         }
       } else if (mm.g < 0.7) {
         // painted lines: this art pixel's own work pixel (no blending), green = the stroke's
@@ -266,7 +268,7 @@ fn hue_rot(c: vec3f, a: f32) -> vec3f {
         if (lm.b < 0.1 && lm.g > 0.001) {
           let width = lm.g * 255.0 / 16.0 * rows * ia / md.x;   // in art pixels
           let dash = clamp(width * 3.0, 2.0, 9.0);
-          if (fract((P.x + 0.5 * P.y) / dash - cell_t / 2.5) < 0.5) { glint = max(glint, lap_glint); }
+          if (fract((P.x + 0.5 * P.y) / dash - cell_t / 2.5) < 0.5) { glint = max(glint, 0.6); }
         }
       }
       glint *= min(ws, 1.0);
@@ -433,7 +435,7 @@ fn wrap(v: f32, len: f32) -> f32 { return v - len * floor(v / len); }
     case 3u: { // fireflies
       p = vec2f(s1 * W + (sin(t * 0.3 + ph) * 80.0 + wind * 20.0 * t) * z * sc, s2 * H + cos(t * 0.23 + ph * 1.3) * 60.0 * z * sc);
       size = vec2f(12.0 * u.psize * z * sc);
-      a = max(0.0, sin(t * 1.5 + ph)) * clamp(1.0 - u.w.z, 0.0, 1.0);
+      a = max(0.0, sin(t * 1.5 + ph));
       kind = 2u;
     }
     case 4u: { // bokeh
@@ -489,216 +491,4 @@ fn wrap(v: f32, len: f32) -> f32 { return v - len * floor(v / len); }
   let a = clamp(s * i.a, 0.0, 1.0);
   // premultiplied output; alpha 0 = additive blend for glowing kinds
   return vec4f(vec3f(u.pr, u.pg, u.pb) * a, select(a, 0.0, i.kind >= 2u));
-}
-
-// ---------------- wind gust ribbons (stateless instanced quads) ----------------
-struct GO {
-  @builtin(position) pos: vec4f,
-  @location(0) local: vec2f,
-  @location(1) p0: vec4f, // (span, bow, s_amp, thick)
-  @location(2) p1: vec4f, // (trim_start, trim_end, alpha_scale, has_curl_flag)
-  @location(3) p2: vec4f, // (r0, total_ang, center.x, center.y)
-  @location(4) p3: vec4f, // (e0.x, e0.y, tan_v.x, tan_v.y)
-};
-
-fn gust_offscreen() -> GO {
-  var o: GO;
-  o.pos = vec4f(2.0, 2.0, 0.0, 1.0);
-  o.local = vec2f(0.0);
-  o.p0 = vec4f(0.0);
-  o.p1 = vec4f(0.0);
-  o.p2 = vec4f(0.0);
-  o.p3 = vec4f(0.0);
-  return o;
-}
-
-@vertex fn vs_gust(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> GO {
-  let wf = abs(u.nature.z);
-  if (u.opt.y < 0.5 || wf <= 0.35) { return gust_offscreen(); }
-
-  let k = ii / 4u;
-  let slot_off = (ii >> 1u) & 1u;
-  let sub = ii & 1u;
-
-  var enters = array<f32, 6>(18.6, 19.8, 1.5, 6.0, 7.3, 8.5);
-  var speeds = array<f32, 6>(65.0, 65.0, 60.0, 55.0, 55.0, 50.0);
-  var cys = array<f32, 6>(0.0, 0.0, 95.0, 150.0, 145.0, 50.0);
-  var half_hs = array<f32, 6>(0.0, 0.0, 45.0, 60.0, 65.0, 55.0);
-  var lens = array<f32, 6>(44.0, 26.0, 30.0, 34.0, 30.0, 30.0);
-  var strengths = array<f32, 6>(1.25, 0.50, 0.60, 0.75, 0.90, 0.55);
-
-  if (k >= 6u || (sub == 1u && (wf < 0.90 || strengths[k] < 0.65))) { return gust_offscreen(); }
-
-  let t = u.t;
-  let ia = u.img.x / u.img.y;
-  let dir = select(-1.0, 1.0, u.nature.z >= 0.0);
-  let inv_rows = 1.0 / max(u.nature.w, 60.0);
-  let mid_along = 0.5 * ia + 0.125;
-  let step_x = 0.56;
-  let thick = 0.0017;
-
-  let spd_uv = speeds[k] * inv_rows;
-  let len_uv = lens[k] * inv_rows;
-  let path_uv = spd_uv * 20.0;
-  let raw_pos = spd_uv * (t - enters[k]) - 2.0 * len_uv;
-  let u_wrap = (raw_pos - mid_along) / path_uv + 0.5;
-  let cyc = floor(u_wrap);
-  let pos_uv = mid_along + (fract(u_wrap) - 0.5) * path_uv;
-
-  if (pos_uv < -0.55 || pos_uv > ia + 0.95) { return gust_offscreen(); }
-
-  let slot_id = floor(pos_uv / step_x) - f32(slot_off);
-  let seed_a = f32(k) * 19.3 + f32(sub) * 7.7;
-  let seed_b = cyc * 13.1 + slot_id * 5.9 + f32(sub) * 3.1;
-  let h0 = hash(vec2f(seed_a + 1.1, seed_b + 2.3));
-  let h1 = hash(vec2f(seed_a + 5.7, seed_b + 7.9));
-  let h2 = hash(vec2f(seed_a + 11.3, seed_b + 13.7));
-  let h3 = hash(vec2f(seed_a + 17.9, seed_b + 19.1));
-  let h4 = hash(vec2f(seed_a + 23.3, seed_b + 29.7));
-
-  var chance = smoothstep(0.35, 1.45, wf) * clamp(0.45 + 0.45 * strengths[k], 0.45, 1.0);
-  if (sub == 1u) {
-    chance *= smoothstep(0.90, 1.55, wf) * 0.78;
-  }
-  if (h0 > chance) { return gust_offscreen(); }
-
-  let anchor_along = (slot_id + 0.5 + (h1 - 0.5) * 0.46) * step_x;
-  let life = 0.78 + 0.34 * h2;
-  let delay = select(0.0, 0.16 + 0.14 * h3, sub == 1u);
-  let dt_gust = (pos_uv - anchor_along) / max(spd_uv, 0.01) - delay;
-  let p_life = (dt_gust + 0.32) / life;
-  if (p_life <= 0.0 || p_life >= 1.0) { return gust_offscreen(); }
-
-  let trim_end = smoothstep(0.0, 0.56, p_life);
-  let trim_start = smoothstep(0.28, 1.0, p_life);
-  let life_env = smoothstep(0.0, 0.12, p_life) * (1.0 - smoothstep(0.84, 1.0, p_life));
-  if (life_env <= 0.001 || trim_end <= trim_start + 0.002) { return gust_offscreen(); }
-
-  var y0 = 0.16 + 0.60 * h2;
-  if (half_hs[k] > 0.0) {
-    let cy_uv = cys[k] / 180.0;
-    let hh_uv = half_hs[k] / 180.0;
-    y0 = clamp(cy_uv + (h2 - 0.5) * 1.7 * hh_uv, 0.14, 0.82);
-  }
-  if (sub == 1u) {
-    let sign_off = select(-1.0, 1.0, (slot_off & 1u) == 0u);
-    y0 = clamp(y0 + sign_off * (0.14 + 0.10 * h4), 0.14, 0.82);
-  }
-
-  let span = 0.22 + 0.16 * h3;
-  let origin = vec2f(anchor_along - 0.25 * y0 - 0.45 * span, y0);
-  let tilt = 0.14 + (h4 - 0.5) * 0.24;
-  let bow = (0.028 + 0.036 * h1) * select(-1.0, 1.0, h2 > 0.5);
-  let s_amp = (h3 - 0.5) * 0.022;
-  let has_curl = h4 > 0.38;
-  let curl_dir = select(-1.0, 1.0, h1 > 0.45);
-  let r0 = 0.020 + 0.016 * h2;
-  let total_ang = 3.2 + 3.4 * h3;
-
-  let slope_end = (-bow * 3.14159265 + s_amp * 6.2831853) / span;
-  let tan_v = normalize(vec2f(1.0, slope_end));
-  let e0 = -curl_dir * vec2f(tan_v.y, -tan_v.x);
-  let center = vec2f(span, 0.0) - r0 * e0;
-
-  let pad = thick * 3.0;
-  let lx_min = min(0.0, select(0.0, center.x - r0, has_curl)) - pad;
-  let lx_max = max(span, select(span, center.x + r0, has_curl)) + pad;
-  let arc_y = abs(bow) + abs(s_amp);
-  let ly_min = min(-arc_y, select(-arc_y, center.y - r0, has_curl)) - pad;
-  let ly_max = max(arc_y, select(arc_y, center.y + r0, has_curl)) + pad;
-
-  var corners = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(0.0, 1.0), vec2f(0.0, 1.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0));
-  let c = corners[vi];
-  let local = vec2f(mix(lx_min, lx_max, c.x), mix(ly_min, ly_max, c.y));
-
-  let cs = cos(tilt);
-  let sn = sin(tilt);
-  let pt = origin + vec2f(local.x * cs - local.y * sn, local.x * sn + local.y * cs);
-  let px = select(pt.x / ia, (ia - pt.x) / ia, dir < 0.0);
-  let p_scene = vec2f(px, pt.y);
-
-  let pan_off = u.pan * 0.035 * vec2f(sin(t * 0.11), cos(t * 0.087));
-  let over = 1.0 + 0.12 * u.zoom + 0.08 * u.pan;
-  let zscale = over + 0.06 * u.zoom * sin(t * 0.25);
-  let ra = u.res.x / u.res.y;
-  let s = select(vec2f(ra / ia, 1.0), vec2f(1.0, ia / ra), ra > ia);
-  let uv = ((p_scene - 0.5 - pan_off) * zscale) / s + 0.5;
-
-  let vis = smoothstep(0.35, 1.25, wf);
-  let alpha_scale = life_env * vis * (0.42 + 0.14 * min(wf, 2.0)) * (1.0 - 0.30 * u.w.x);
-
-  var o: GO;
-  o.pos = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0);
-  o.local = local;
-  o.p0 = vec4f(span, bow, s_amp, thick);
-  o.p1 = vec4f(trim_start, trim_end, alpha_scale, select(0.0, 1.0, has_curl));
-  o.p2 = vec4f(r0, total_ang, center.x, center.y);
-  o.p3 = vec4f(e0.x, e0.y, tan_v.x, tan_v.y);
-  return o;
-}
-
-fn gust_weight(s: f32, trim_start: f32, win: f32, dist: f32, thick: f32) -> f32 {
-  let w = clamp((s - trim_start) / win, 0.0, 1.0);
-  let taper = smoothstep(0.0, 0.24, w) * (1.0 - smoothstep(0.84, 1.0, w));
-  let grad = (0.28 + 0.72 * smoothstep(0.0, 0.72, w)) * (1.0 - smoothstep(0.88, 1.0, w));
-  let a_w = max(thick * (0.30 + 0.70 * taper), 0.0001);
-  return (1.0 - smoothstep(0.0, a_w, dist)) * grad;
-}
-
-@fragment fn fs_gust(i: GO) -> @location(0) vec4f {
-  let span = i.p0.x;
-  let bow = i.p0.y;
-  let s_amp = i.p0.z;
-  let thick = i.p0.w;
-  let trim_start = i.p1.x;
-  let trim_end = i.p1.y;
-  let alpha_scale = i.p1.z;
-  let has_curl = i.p1.w > 0.5;
-  let win = max(trim_end - trim_start, 0.001);
-  let s_join = select(1.0, 0.66, has_curl);
-
-  var a_arc = 0.0;
-  let lx = i.local.x;
-  let ly = i.local.y;
-  if (lx >= 0.0 && lx <= span) {
-    let u_arc = lx / span;
-    let s_arc = u_arc * s_join;
-    if (s_arc >= trim_start && s_arc <= trim_end) {
-      let ly_c = bow * sin(u_arc * 3.14159265) + s_amp * sin(u_arc * 6.2831853);
-      let slope = (bow * 3.14159265 * cos(u_arc * 3.14159265) + s_amp * 6.2831853 * cos(u_arc * 6.2831853)) / span;
-      let d_arc = abs(ly - ly_c) / sqrt(1.0 + slope * slope);
-      a_arc = gust_weight(s_arc, trim_start, win, d_arc, thick);
-    }
-  }
-
-  var a_sp = 0.0;
-  if (has_curl) {
-    let r0 = i.p2.x;
-    let total_ang = i.p2.y;
-    let rel = i.local - i.p2.zw;
-    if (abs(rel.x) <= r0 + 0.01 && abs(rel.y) <= r0 + 0.01) {
-      let u_loc = dot(rel, i.p3.xy);
-      let v_loc = dot(rel, i.p3.zw);
-      let base_ang = atan2(v_loc, u_loc);
-      let a0 = select(base_ang + 6.2831853, base_ang, base_ang >= 0.0);
-      let rel_len = length(rel);
-      for (var turn = 0u; turn < 2u; turn++) {
-        let ang = a0 + f32(turn) * 6.2831853;
-        if (ang <= total_ang) {
-          let s_sp = s_join + (1.0 - s_join) * (ang / total_ang);
-          if (s_sp >= trim_start && s_sp <= trim_end) {
-            let r_sp = r0 * exp(-0.18 * ang);
-            let d_sp = abs(rel_len - r_sp);
-            a_sp = max(a_sp, gust_weight(s_sp, trim_start, win, d_sp, thick));
-          }
-        }
-      }
-    }
-  }
-
-  let a = clamp(max(a_arc, a_sp) * alpha_scale, 0.0, 1.0);
-  if (a <= 0.001) { discard; }
-  let base_col = mix(vec3f(0.86, 0.93, 1.0), vec3f(0.96, 0.98, 1.0), u.w.z + u.w.w);
-  let wcol = clamp(base_col * u.g_mul * u.g_exposure, vec3f(0.0), vec3f(1.0));
-  return vec4f(wcol * a, a);
 }

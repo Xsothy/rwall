@@ -1,54 +1,13 @@
 //! Win32 glue: put a window behind the desktop icons, detect fullscreen apps,
 //! and restore the static wallpaper on exit.
 use std::ptr::null_mut;
-use windows_sys::Win32::Foundation::{CloseHandle, BOOL, HANDLE, HWND, LPARAM, POINT, RECT, SYSTEMTIME, WAIT_ABANDONED, WAIT_OBJECT_0};
+use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM, POINT, RECT, SYSTEMTIME};
 use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows_sys::Win32::System::SystemInformation::GetLocalTime;
-use windows_sys::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_LBUTTON, VK_MENU};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub const TITLE: &str = "rwall-surface";
-
-/// Serializes overlapping launches (startup + Settings Restart) until windows are ready.
-pub struct StartupLock {
-    handle: HANDLE,
-    owned: bool,
-}
-
-impl Drop for StartupLock {
-    fn drop(&mut self) {
-        unsafe {
-            if self.owned {
-                ReleaseMutex(self.handle);
-            }
-            if !self.handle.is_null() {
-                CloseHandle(self.handle);
-            }
-        }
-    }
-}
-
-pub fn acquire_startup_lock(timeout_ms: u32) -> Option<StartupLock> {
-    let name = wide("Local\\rwall-startup");
-    unsafe {
-        let handle = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
-        if handle.is_null() {
-            return None;
-        }
-        let r = WaitForSingleObject(handle, timeout_ms);
-        let owned = r == WAIT_OBJECT_0 || r == WAIT_ABANDONED;
-        if !owned {
-            CloseHandle(handle);
-            return None;
-        }
-        Some(StartupLock { handle, owned })
-    }
-}
-
-pub fn is_window(hwnd: HWND) -> bool {
-    unsafe { !hwnd.is_null() && IsWindow(hwnd) != 0 }
-}
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
@@ -81,33 +40,11 @@ unsafe fn is_wallpaper_layer(w: HWND) -> bool {
 }
 
 unsafe extern "system" fn has_icon_view(top: HWND, out: LPARAM) -> BOOL {
-    let dv = find(top, null_mut(), "SHELLDLL_DefView");
-    if !dv.is_null() && IsWindowVisible(dv) != 0 && IsWindowVisible(top) != 0 {
+    if !find(top, null_mut(), "SHELLDLL_DefView").is_null() {
         *(out as *mut bool) = true;
         return 0; // found, stop
     }
     1
-}
-
-/// On Windows 11 24H2+, Explorer keeps `SHELLDLL_DefView` and `WorkerW` as siblings under
-/// `Progman`. Verify our window sits after `SHELLDLL_DefView` and before any visible wallpaper
-/// `WorkerW` so Explorer cannot push a static wallpaper layer in front of us unnoticed.
-unsafe fn is_above_progman_worker(progman: HWND, hwnd: HWND) -> bool {
-    let defview = find(progman, null_mut(), "SHELLDLL_DefView");
-    if defview.is_null() {
-        return false;
-    }
-    let mut cur = GetWindow(defview, GW_HWNDNEXT);
-    while !cur.is_null() {
-        if cur == hwnd {
-            return true;
-        }
-        if class_of(cur) == "WorkerW" && is_wallpaper_layer(cur) {
-            return false;
-        }
-        cur = GetWindow(cur, GW_HWNDNEXT);
-    }
-    false
 }
 
 /// Explorer's desktop (wallpaper + icon layer) is up. Right after sign-in, apps in the Run
@@ -126,9 +63,6 @@ pub fn desktop_ready() -> bool {
 /// Parent `hwnd` to the desktop wallpaper layer and place it at screen rect (x, y, w, h).
 pub fn attach(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) -> Result<(), String> {
     unsafe {
-        if hwnd.is_null() || IsWindow(hwnd) == 0 {
-            return Err("window was destroyed".into());
-        }
         let progman = find(null_mut(), null_mut(), "Progman");
         if progman.is_null() {
             return Err("Progman not found".into());
@@ -158,19 +92,11 @@ pub fn attach(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) -> Result<(), String> 
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE as isize | WS_EX_TOOLWINDOW as isize);
         SetParent(hwnd, parent);
-        if GetParent(hwnd) != parent {
-            return Err("SetParent failed".into());
-        }
 
         // child coordinates are relative to the parent's origin
         let mut pr: RECT = std::mem::zeroed();
         GetWindowRect(parent, &mut pr);
-        if SetWindowPos(hwnd, insert_after, x - pr.left, y - pr.top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED) == 0 {
-            return Err("SetWindowPos failed".into());
-        }
-        if IsWindowVisible(hwnd) == 0 {
-            ShowWindow(hwnd, SW_SHOWNA);
-        }
+        SetWindowPos(hwnd, insert_after, x - pr.left, y - pr.top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
         Ok(())
     }
 }
@@ -179,9 +105,6 @@ pub fn attach(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) -> Result<(), String> 
 /// after sign-in (or when it restarts), which leaves the wallpaper detached and invisible.
 pub fn still_attached(hwnd: HWND) -> bool {
     unsafe {
-        if hwnd.is_null() || IsWindow(hwnd) == 0 {
-            return false;
-        }
         let parent = GetParent(hwnd);
         if parent.is_null() || IsWindow(parent) == 0 || IsWindowVisible(parent) == 0 || IsWindowVisible(hwnd) == 0 {
             return false;
@@ -191,14 +114,11 @@ pub fn still_attached(hwnd: HWND) -> bool {
             return true; // Explorer is restarting: wait for it
         }
         if parent == progman {
-            return is_above_progman_worker(progman, hwnd); // 24H2 layout
+            return true; // 24H2 layout
         }
         // classic layout: the WorkerW we sit in must be the current one
         let mut worker: HWND = null_mut();
         EnumWindows(Some(find_worker), &mut worker as *mut HWND as LPARAM);
-        if worker.is_null() && !find(progman, null_mut(), "SHELLDLL_DefView").is_null() {
-            return false; // Explorer switched to the 24H2 Progman layout
-        }
         worker.is_null() || worker == parent
     }
 }
@@ -207,7 +127,7 @@ pub fn still_attached(hwnd: HWND) -> bool {
 pub fn fullscreen_app_active() -> bool {
     unsafe {
         let fg = GetForegroundWindow();
-        if fg.is_null() || IsWindowVisible(fg) == 0 {
+        if fg.is_null() {
             return false;
         }
         let mut buf = [0u16; 64];

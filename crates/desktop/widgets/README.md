@@ -72,20 +72,6 @@ rwall fetches the URL on its own thread (at most 16 KB, as text) and fetches aga
 when the key setting changes. The widget reads the last good answer with `feed` and how the
 last fetch went with `feed_status`.
 
-**api 4: a picture and a link.** When the feed's text has `key=value` lines, two of them mean
-something to rwall:
-
-```
-image=/widget/island/round.jpg    # a picture rwall downloads for the widget (feed_image)
-link=/tree                        # the page a click may open in the browser (open_link)
-```
-
-Both must be plain paths on the feed's own site (`/...`, no `//`, `..` or `?`); rwall puts the
-feed's `https://host` in front, so a feed can never send the widget, or the user, elsewhere.
-The picture (JPEG, PNG, WebP; at most 2 MB and 2048 px a side) is fetched again only when the
-path changes, so serve a changed picture under a new name. It is kept in memory only: after a
-restart the widget draws without it until the feed has been read.
-
 ### Turning it on: wallpaper.toml
 
 Settings -> Widgets does this. By hand:
@@ -98,7 +84,7 @@ x = 120               # where it is, in screen pixels; written when you drag it
 y = 80                # (leave both out: top left of the main screen)
 ```
 
-## The interface (api 4; api 1 to 3 widgets still run)
+## The interface (api 3; api 1 and 2 widgets still run)
 
 Plain WebAssembly: any language that compiles to a `wasm32` module works (Rust, C, Zig,
 AssemblyScript, ...). Units are **design pixels**: rwall multiplies them by the screen's
@@ -135,8 +121,6 @@ a player only on its title bar, a fixed overlay never.
 | `zone` | `(name_ptr, name_len, out_ptr: i32) -> i32` | **api 2.** Time in a zone: writes 9 `i32` (the 8 of `time`, then the UTC offset in minutes). `name`: an IANA name (`Asia/Tokyo`), `UTC+7` / `GMT-3:30`, or empty = Windows' zone. Returns 1, or 0 while rwall is still looking the zone up (draw "loading", ask again next draw). |
 | `sync` | `(out_ptr: i32)` | **api 2.** Writes 3 `i32`: state (0 = not synced yet, PC clock; 1 = internet time; 2 = synced before, last check failed), how far the PC clock is off in ms (+ = slow), seconds since the last good check (-1 = never) |
 | `feed` | `(out_ptr, cap: i32) -> i32` | **api 3.** The last good feed body into `out`, at most `cap` bytes. Returns its full length, -1 while there is none. |
-| `feed_image` | `(x, y, w, h, radius: f32) -> i32` | **api 4.** Draws the feed's `image=` picture filling the box (cut to fit, like CSS `object-fit: cover`), corners rounded. Returns 1, or 0 when there is no picture (yet): draw something else. With `w` or `h` 0 it only answers whether there is one (to lay out the widget before drawing). |
-| `open_link` | `() -> i32` | **api 4.** Opens the feed's `link=` page in the default browser. Works only inside `click`; returns 1 if it opened, else 0. |
 | `feed_status` | `() -> i32` | **api 3.** 0 = not fetched yet, 1 = ok, 2 = last fetch failed (`feed` has the older answer), 3 = the key was refused (401/403), 4 = no key set |
 | `setting` | `(key_ptr, key_len, out_ptr, cap: i32) -> i32` | **api 2.** The widget's `[widgets.<id>].<key>` as text (lists joined with commas, `true`/`false`, numbers) into `out`, at most `cap` bytes. Returns its full length, -1 if not set and no default. |
 

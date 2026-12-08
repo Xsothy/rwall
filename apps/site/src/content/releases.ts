@@ -13,65 +13,6 @@ import type { Release } from './types'
 
 export const releases: Release[] = [
   {
-    version: '0.10.1',
-    date: '2026-12-05',
-    title: '🖼️ RWall 0.10.1 — Widgets with pictures, and quieter small updates',
-    file: 'rwall-setup-0.10.1.exe',
-    sizeBytes: 19822890,
-    sha256: '9f599699242d9e1ef130019bf853f575c38b5d2f2b856edceda749a1f07bd7df',
-    // the update-only installer, for RWall 0.9.4 and newer (filled by prepare)
-    patch: { file: 'rwall-update-0.10.1.exe', sizeBytes: 12021945, sha256: '2858ff93144fdd5492035a115c79293a9a1d2699be7eedae66b690bb3ce0781e', from: '0.9.4' },
-    kickstart: [
-      'Update the **Savings** widget in **Settings → Widgets** to see your tree as the app shows it.',
-      'Don’t want to hear about every small fix? Press **Skip small updates** when RWall offers one, or turn off **Tell me about small updates** on the **Updates** page.',
-    ],
-    sections: [
-      {
-        heading: '✨ New',
-        items: [
-          'Widgets can show a picture from their feed: the Savings widget now shows the same tree as the app',
-          'A widget can open its page in your browser: the Savings widget has a View tree button',
-          'Skip small updates: RWall can stay quiet about 0.0.x fixes, and you can turn them back on in Settings → Updates',
-        ],
-      },
-    ],
-  },
-  {
-    version: '0.10.0',
-    date: '2026-12-03',
-    title: '🍃 RWall 0.10.0 — Curling wind gusts, cleaner masks, and wake recovery',
-    file: 'rwall-setup-0.10.0.exe',
-    sizeBytes: 19793308,
-    sha256: '3100459b9cdfd88cca2a71ff2cfd799ed0e46a4c7c3d5fe497363a259bc7633f',
-    // the update-only installer, for RWall 0.9.4 and newer (filled by prepare)
-    patch: { file: 'rwall-update-0.10.0.exe', sizeBytes: 11991910, sha256: '0a4d96109f5707fbf00364947a87c4fcbcedc78ee3dddb67d1ec5fccdd513eda', from: '0.9.4' },
-    installNote:
-      'Already on 0.9.4? RWall offers the smaller update installer automatically when you click **Update now**. Or run `rwall-setup-0.10.0.exe` over your current RWall. It keeps all your settings, pictures, piano and widgets.',
-    kickstart: [
-      'Open Settings → **Effects** → **Particles** and try **Wind** alongside the new **Wind gusts** switch.',
-      'In the web live preview (`/themes`), drag **Wind** up or down and click **Gusts** next to **Auto** to compare gusts on and off.',
-      'Want the sharpened theme masks? Update them from Settings → **Get more** → **Themes**.',
-    ],
-    sections: [
-      {
-        heading: '✨ New',
-        items: [
-          '🍃 Curling wind gusts: brief path-anchored breeze arcs and curls sweep across scenes in sync with swaying trees, with a Wind gusts toggle in Settings and live web previews',
-          '🔄 Auto-recovery after sleep and display changes: the desktop wallpaper recovers automatically when Windows wakes up or monitors change',
-          '🎨 Lossless theme masks and cleaner shorelines: sharper pond waves, cleaned window and temple masks, and half the memory for foliage sway maps',
-          '✨ Fireflies now rest during bright daylight and return smoothly at dusk, night, and dawn',
-        ],
-      },
-      {
-        heading: '🔧 Fixes & polish',
-        items: [
-          '💧 Softer shoreline wave glints in rain and exact nearest-neighbor masks in `--record` video exports',
-          '🌐 Live preview controls stay aligned on a single row with the new Gusts button beside Wind',
-        ],
-      },
-    ],
-  },
-  {
     version: '0.9.4',
     date: '2026-12-02',
     title: '📦 RWall 0.9.4 — A smaller download, add only what you want',

@@ -293,10 +293,10 @@ pub const DEFAULT_IDEA: &str = "a cosy cottage in a forest clearing with two sma
 /// as light on the ground, not as a sky: the pictures are seen from above with no sky, which
 /// looks best with the moving cloud shadows (and a generator asked for a sky adds one).
 pub const TIMES: [&str; 4] = [
-    "at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, clean unobstructed water surface, well-separated tree crowns, and sharp architectural and foliage edges",
-    "at dawn: low, soft rose-gold and peach sunrise light from the side casting long gentle cool-violet shadows, subtle warm shimmer on the water surface, and soft pale-gold morning glow while keeping all architectural details and foliage crisp. Do not obscure structures with thick fog, and do not add characters or particles",
-    "at dusk: deep warm amber-orange sunset light transitioning into rich violet-purple shadows, long warm highlights across foliage, stone, roofs, and water, with any lanterns, crystals, or windows beginning to glow warm gold. Do not add characters, extra clouds, or particles",
-    "at night: deep, crisp indigo-blue moonlight with cool silver-blue highlights on foliage, roofs, and stone; make every window, doorway, lantern, or crystal glow warm golden-amber with soft pools of light on nearby stone and water while keeping shadows dark and clean. Do not add characters, mist clouds, fireflies, or falling particles",
+    "at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, sparkling water",
+    "at sunrise: low warm sunlight from the side with a soft pink, peach and gold tint, long gentle shadows, a little morning mist over the ground and water",
+    "at sunset: deep golden-orange light fading into a purple dusk, long warm shadows, the first windows and lanterns starting to glow",
+    "at night: cool soft blue moonlight with gentle moon shadows, every window and lantern glowing warm yellow, soft reflections on the water",
 ];
 
 /// Camera for every prompt: from above, nothing but the scene.
@@ -450,13 +450,10 @@ mod upgrade_tests {
 pub fn prompt_for(idea: &str, time: usize) -> String {
     let style = "wide 16:9 desktop wallpaper, 3840x2160, highly detailed, no text, no watermark";
     if time == 0 {
-        format!(
-            "{idea}, {VIEW}, {}. No characters, no animals, no smoke, no fog or mist, no falling particles, no motion blur, no depth-of-field blur. {style}.",
-            TIMES[0]
-        )
+        format!("{idea}, {VIEW}, {}. {style}.", TIMES[0])
     } else {
         format!(
-            "Pixel-locked time-of-day relighting of the exact reference image — {idea} — {}. Keep the exact camera angle, framing, and every tree, leaf, rock, ripple, roof, and building in the exact same pixel position — change ONLY the lighting and colours. {style}.",
+            "The exact same scene as the reference image \u{2014} {idea} \u{2014} {}. Keep the same top-down camera angle, composition and every object in exactly the same place, still with no sky or horizon; change only the light and colours. {style}.",
             TIMES[time]
         )
     }

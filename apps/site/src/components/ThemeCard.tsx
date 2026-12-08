@@ -58,7 +58,7 @@ export function ThemeCard({ theme: t }: { theme: Theme }) {
   }
 
   return (
-    <article ref={ref} className="card theme-card" aria-labelledby={`theme-${t.id}`}>
+    <article ref={ref} className="card theme-card spotlight" aria-labelledby={`theme-${t.id}`}>
       <div className="theme-thumb" style={{ aspectRatio: `${t.thumbWidth} / ${t.thumbHeight}` }}>
         {broken[slot] ? (
           <div className="media-missing" role="img" aria-label={`${t.name}, ${current.label} picture`}>
@@ -77,11 +77,11 @@ export function ThemeCard({ theme: t }: { theme: Theme }) {
           />
         )}
         {slot === 'mask' ? (
-          <span className="mask-legend">Red water · magenta wave lines · cyan waterfalls · green trees · blue bushes · black still</span>
+          <span className="mask-legend">Red water · cyan waterfalls · green trees · blue bushes · black still</span>
         ) : null}
         {t.hasMask ? (
-          <span className="badge moves" title="The pack has a mask: water and trees move">
-            moves
+          <span className="theme-live-tag" title="The pack has a mask: water and trees move">
+            Animated mask
           </span>
         ) : null}
       </div>
@@ -94,11 +94,11 @@ export function ThemeCard({ theme: t }: { theme: Theme }) {
         ))}
       </div>
       <div className="theme-body">
-        <h3 id={`theme-${t.id}`}>{t.name}</h3>
-        <p className="meta">
+        <p className="meta mono-num">
           v{t.version} · {t.width}×{t.height}
           {t.hasMask ? ' · with mask' : ''}
         </p>
+        <h3 id={`theme-${t.id}`}>{t.name}</h3>
         {t.blurb ? <p>{t.blurb}</p> : null}
         <div className="theme-actions">
           <AddToRwall kind="theme" id={t.id} file={t.file} />

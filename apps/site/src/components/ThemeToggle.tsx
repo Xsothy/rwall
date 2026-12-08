@@ -1,66 +1,75 @@
 import { useEffect, useState } from 'react'
 
-type Mode = 'auto' | 'light' | 'dark'
+type Theme = 'light' | 'dark'
 const KEY = 'rwall-site-theme'
+const MASK_ID = 'rwall-theme-moon-mask'
 
 /** Runs in <head> before first paint so a stored choice never flashes. */
 export const themeBootScript = `try{var t=localStorage.getItem('${KEY}');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}`
 
-function read(): Mode {
+function resolveInitial(): Theme {
+  if (typeof window === 'undefined') return 'dark'
   try {
-    const v = localStorage.getItem(KEY)
-    return v === 'light' || v === 'dark' ? v : 'auto'
+    const saved = localStorage.getItem(KEY)
+    if (saved === 'light' || saved === 'dark') return saved
   } catch {
-    return 'auto'
+    /* ignore */
   }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
-function apply(m: Mode) {
-  const el = document.documentElement
-  if (m === 'auto') el.removeAttribute('data-theme')
-  else el.setAttribute('data-theme', m)
+function applyTheme(next: Theme) {
+  document.documentElement.setAttribute('data-theme', next)
   try {
-    if (m === 'auto') localStorage.removeItem(KEY)
-    else localStorage.setItem(KEY, m)
+    localStorage.setItem(KEY, next)
   } catch {
-    /* storage blocked: the choice lasts for this page only */
+    /* storage blocked: choice lasts for this page only */
   }
 }
-
-const LABEL: Record<Mode, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' }
-const NEXT: Record<Mode, Mode> = { auto: 'light', light: 'dark', dark: 'auto' }
 
 export function ThemeToggle() {
-  const [mode, setMode] = useState<Mode>('auto')
-  useEffect(() => setMode(read()), [])
+  const [theme, setTheme] = useState<Theme>('dark')
+
+  useEffect(() => {
+    setTheme(resolveInitial())
+  }, [])
+
+  const isDark = theme === 'dark'
+  const toggle = () => {
+    const next: Theme = isDark ? 'light' : 'dark'
+    applyTheme(next)
+    setTheme(next)
+  }
+
   return (
     <button
       type="button"
       className="theme-toggle"
-      onClick={() => {
-        const n = NEXT[mode]
-        apply(n)
-        setMode(n)
-      }}
-      aria-label={`Colour theme: ${LABEL[mode]}. Switch to ${LABEL[NEXT[mode]]}`}
-      title={`Theme: ${LABEL[mode]}`}
+      aria-pressed={isDark}
+      onClick={toggle}
+      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        {mode === 'light' ? (
-          <>
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-          </>
-        ) : mode === 'dark' ? (
-          <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
-        ) : (
-          <>
-            <circle cx="12" cy="12" r="8" />
-            <path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" />
-          </>
-        )}
+      <svg className="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <defs>
+          <mask id={MASK_ID}>
+            <rect width="24" height="24" fill="white" />
+            <circle className="moon-cutout" cx="16.5" cy="8.5" r="6" fill="black" />
+          </mask>
+        </defs>
+        <circle className="sun-core" cx="12" cy="12" r="5" fill="currentColor" mask={`url(#${MASK_ID})`} />
+        <g className="sun-rays" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+          <line x1="12" y1="2.2" x2="12" y2="4.4" />
+          <line x1="12" y1="19.6" x2="12" y2="21.8" />
+          <line x1="2.2" y1="12" x2="4.4" y2="12" />
+          <line x1="19.6" y1="12" x2="21.8" y2="12" />
+          <line x1="5.07" y1="5.07" x2="6.63" y2="6.63" />
+          <line x1="17.37" y1="17.37" x2="18.93" y2="18.93" />
+          <line x1="5.07" y1="18.93" x2="6.63" y2="17.37" />
+          <line x1="17.37" y1="6.63" x2="18.93" y2="5.07" />
+        </g>
       </svg>
-      <span className="theme-toggle-label">{LABEL[mode]}</span>
+      <span className="theme-toggle-label">{isDark ? 'Dark' : 'Light'}</span>
     </button>
   )
 }

@@ -4,7 +4,6 @@
   import { SLOTS, sceneBase, scenePictures } from './sun.js';
   import Thumb from './Thumb.svelte';
   import { openGetMore } from './getmore.svelte.js';
-  import PromptWizard from './PromptWizard.svelte';
 
   const base = $derived(sceneBase(app.snap));
   const pics = $derived(scenePictures(app.snap));
@@ -65,23 +64,14 @@
 
   // prompts for the image generator
   let prompts = $state(['', '', '', '']);
-  let wizardOpen = $state(false);
-  let wizardPrompts = $state(null);
-  let wizardIdea = $state(null);
-  const shownPrompts = $derived(wizardPrompts ?? prompts);
   $effect(() => {
     const i = idea;
-    if (wizardIdea !== null && i === wizardIdea) {
-      wizardIdea = null;
-    } else {
-      wizardPrompts = null;
-    }
     call('prompts', { idea: i }).then((p) => (prompts = p));
   });
   async function copy(i, label) {
-    try { await navigator.clipboard.writeText(shownPrompts[i]); }
+    try { await navigator.clipboard.writeText(prompts[i]); }
     catch {
-      const t = document.createElement('textarea'); t.value = shownPrompts[i]; document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+      const t = document.createElement('textarea'); t.value = prompts[i]; document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
     }
     toast(`${label} prompt copied. Paste it into your AI image generator`);
   }
@@ -94,13 +84,13 @@
 
   // pond & trees mask: red = water, cyan = waterfalls, green = tree crowns, blue = bushes, black = still (no mask = nothing moves)
   // keep in step with AI_PROMPT in engine/src/motion.rs
-  const MASK_PROMPT = `Trace the exact silhouettes of the attached artwork into a solid flat-colour animation mask at the exact same size, framing and composition, so the mask lines up pixel for pixel. Do not redraw or shift objects. Paint ONLY with 5 pure flat unshaded colours:
-- Pure red #FF0000: open horizontal water surfaces only (ponds, lakes, rivers, canals, the sea, puddles). Leave boats, bridges, stepping stones, lily pads, reeds, dark doorways, windows, building interiors and shadows #000000.
-- Pure cyan #00FFFF: waterfalls and cascading whitewater only, from the lip to the splash.
-- Pure green #00FF00: leafy tree crowns (dense foliage clusters only, leaving trunks and branches #000000; keep separate trees separated).
-- Pure blue #0000FF: low bushes, shrubs, hedges and flowering foliage only (keep adjacent stone walls, railings, fences, lanterns, banners, roofs and buildings #000000).
-- Pure black #000000: everything else: sky, clouds, ground, paths, stairs, grass, lawns, crops, rocks, buildings, roofs, windows, doorways, stonework, tree trunks and people.
-Flat solid shapes with hard crisp edges. No shading, no gradients, no outlines, no magenta lines, no texture, no glow, no text, no anti-aliasing halos.`;
+  const MASK_PROMPT = `Make a segmentation mask of the attached picture for an animated wallpaper. Output exactly the same size, framing and composition as the attached picture, so the mask lines up with it pixel for pixel. Use only five flat colours, no other colours at all:
+- Pure red #FF0000: every area of open water that should ripple: ponds, lakes, rivers, the sea, puddles. Leave lily pads, rocks, reeds, boats and bridges in the water black.
+- Pure cyan #00FFFF: waterfalls and falling water, from the lip where it pours over down to the splash at the bottom.
+- Pure green #00FF00: the leafy crowns of trees that should sway in the wind, each whole crown right up to its outer edge. Leaves only: not trunks, not branches.
+- Pure blue #0000FF: bushes, shrubs and hedges that should sway gently.
+- Pure black #000000: everything else: sky, clouds, ground, grass, lawns, weeds, flowers, crops and garden beds, paths, stairs, buildings, roofs, fences, rocks, tree trunks, people, animals, mountains.
+Flat solid shapes with clean edges. No shading, no gradients, no outlines, no texture, no text, no glow, no anti-aliasing halos. Do not redraw or change the scene; only colour its areas.`;
   const mask = $derived(getAt(app.snap.doc, [...base, 'mask']));
   async function copyMask() {
     try { await navigator.clipboard.writeText(MASK_PROMPT); }
@@ -230,7 +220,6 @@ Flat solid shapes with hard crisp edges. No shading, no gradients, no outlines, 
 <section class="group">
   <div class="group-head">
     <h2>Pictures for {name ?? 'your wallpaper'}</h2>
-    <button class="btn small primary" style="margin-left:auto" onclick={() => (wizardOpen = true)}>Prompt Wizard…</button>
     <p>Make them with any AI image generator, such as ChatGPT, Gemini, Copilot or Midjourney.</p>
   </div>
   <ol class="steps">
@@ -252,7 +241,7 @@ Flat solid shapes with hard crisp edges. No shading, no gradients, no outlines, 
       <div class="slot-body">
         <div class="slot-title"><span class="step">STEP {i + 1}</span><b>{label}</b><span>{about}</span></div>
         {#if pics[key]}<div class="path" title={pics[key]}><b>{fileOf(pics[key])}</b><br>{dirOf(pics[key])}</div>{/if}
-        <div class="prompt" role="note" aria-label={`${label} prompt`}>{shownPrompts[i]}</div>
+        <div class="prompt" role="note" aria-label={`${label} prompt`}>{prompts[i]}</div>
         <div class="slot-actions">
           <button class="btn small primary" onclick={() => copy(i, label)}>Copy prompt</button>
           <button class="btn small" onclick={() => choose(key, label)}>{pics[key] ? 'Change…' : 'Choose picture…'}</button>
@@ -319,20 +308,3 @@ Flat solid shapes with hard crisp edges. No shading, no gradients, no outlines, 
     </div>
   </section>
 {/if}
-
-<PromptWizard
-  open={wizardOpen}
-  initialScene={idea || app.snap.default_idea}
-  maskPrompt={MASK_PROMPT}
-  onClose={() => (wizardOpen = false)}
-  onApply={({ cfg, prompts: p, horizonPct }) => {
-    const v = (cfg.scene || '').trim();
-    wizardPrompts = p;
-    if (v && v !== idea) {
-      wizardIdea = v;
-      save([...base, 'idea'], v, false, true);
-    }
-    if (horizonPct > 0) save([...base, 'horizon'], horizonPct, false, true);
-    toast(horizonPct > 0 ? `Wizard prompts & ${horizonPct}% sky line applied` : 'Wizard prompts applied');
-  }}
-/>

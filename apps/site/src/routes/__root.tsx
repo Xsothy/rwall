@@ -8,6 +8,7 @@ import { themeBootScript } from '../components/ThemeToggle'
 import { site } from '../content/site'
 import { seo } from '../lib/seo'
 import { track } from '../lib/track'
+import { useUiMotion } from '../lib/uiMotion'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
@@ -16,15 +17,14 @@ export const Route = createRootRoute({
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { name: 'color-scheme', content: 'light dark' },
-      { name: 'theme-color', content: '#E9EDF2', media: '(prefers-color-scheme: light)' },
-      { name: 'theme-color', content: '#10151C', media: '(prefers-color-scheme: dark)' },
+      { name: 'theme-color', content: '#0B0F17' },
       ...seo(null, `${site.tagline} ${site.pitch}`).meta,
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
-      { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
-      { rel: 'icon', type: 'image/png', href: '/favicon-32.png', sizes: '32x32' },
-      { rel: 'apple-touch-icon', href: '/brand.png' },
+      { rel: 'icon', href: '/favicon.ico?v=2', sizes: 'any' },
+      { rel: 'icon', type: 'image/png', href: '/favicon-32.png?v=2', sizes: '32x32' },
+      { rel: 'apple-touch-icon', href: '/brand.png?v=2' },
     ],
     scripts: [{ children: themeBootScript }],
   }),
@@ -37,11 +37,17 @@ function RootLayout() {
   // one page_view per page shown (the first load and every client-side navigation)
   // (trailing slash dropped: the router turns the prerendered /themes/ into /themes on load)
   const path = useRouterState({ select: (s) => s.location.pathname.replace(/(.)\/+$/, '$1') })
+  useUiMotion(path)
   useEffect(() => {
     track({ type: 'page_view' })
   }, [path])
   return (
     <>
+      <div className="read-progress" aria-hidden="true" />
+      <div className="ambient-scene" aria-hidden="true">
+        <span className="ambient-orb orb-a" />
+        <span className="ambient-orb orb-b" />
+      </div>
       <a className="skip" href="#main">
         Skip to content
       </a>
@@ -60,7 +66,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         {children}
         <Scripts />
       </body>

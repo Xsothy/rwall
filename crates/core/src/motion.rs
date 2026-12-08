@@ -19,253 +19,6 @@ use image::{Rgba, RgbaImage};
 /// Work width: plenty for soft edges, small on the GPU.
 const W: u32 = 640;
 
-/// What a single painted mask pixel asks the scene to do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MaskKind {
-    Still,
-    Water,
-    Waterfall,
-    Tree,
-    Bush,
-    LappingLine,
-}
-
-/// Classify a painted mask pixel cleanly using channel dominance so anti-aliased outlines,
-/// white, yellow, and grey stay `Still`.
-pub fn classify_pixel([r, g, b]: [u8; 3]) -> MaskKind {
-    let (r, g, b) = (r as i32, g as i32, b as i32);
-    if r.min(b) - g > 128 {
-        MaskKind::LappingLine
-    } else if r - g.max(b) > 100 {
-        MaskKind::Water
-    } else if g.min(b) - r > 100 {
-        MaskKind::Waterfall
-    } else if g - r.max(b) > 100 {
-        MaskKind::Tree
-    } else if b - r.max(g) > 100 {
-        MaskKind::Bush
-    } else {
-        MaskKind::Still
-    }
-}
-
-/// Summary of potential defects found by `check_mask` against a scene's Day picture.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct MaskReport {
-    pub size_mismatch: Option<((u32, u32), (u32, u32))>,
-    pub specks: usize,
-    pub wide_lines: usize,
-    pub water_on_dry: usize,
-    pub foliage_on_stone: usize,
-    pub odd_colour_px: usize,
-    /// Per work-grid pixel (`w` × `h`) flag bitmask: 1=speck, 2=wide line, 4=water on dry, 8=foliage on stone.
-    flags: Vec<u8>,
-    w: u32,
-    h: u32,
-}
-
-impl MaskReport {
-    pub fn issue_count(&self) -> usize {
-        usize::from(self.size_mismatch.is_some())
-            + self.specks
-            + self.wide_lines
-            + self.water_on_dry
-            + self.foliage_on_stone
-    }
-
-    pub fn summary(&self) -> String {
-        if self.issue_count() == 0 && self.odd_colour_px == 0 {
-            return "mask ok: no defects found".into();
-        }
-        let mut parts = Vec::new();
-        if let Some(((pw, ph), (mw, mh))) = self.size_mismatch {
-            parts.push(format!("size mismatch (picture {pw}x{ph}, mask {mw}x{mh})"));
-        }
-        if self.water_on_dry > 0 {
-            parts.push(format!("{} water region(s) over warm/dark non-water", self.water_on_dry));
-        }
-        if self.foliage_on_stone > 0 {
-            parts.push(format!("{} foliage region(s) over flat grey/stone", self.foliage_on_stone));
-        }
-        if self.wide_lines > 0 {
-            parts.push(format!("{} wide magenta stroke region(s) (>3.5 work px)", self.wide_lines));
-        }
-        if self.specks > 0 {
-            parts.push(format!("{} tiny speck(s) (<4 work px)", self.specks));
-        }
-        if self.odd_colour_px > 0 {
-            parts.push(format!("{} blended/off-palette px", self.odd_colour_px));
-        }
-        format!("mask check: {}", parts.join("; "))
-    }
-
-    /// Render a visual audit overlay over `pic` highlighting flagged regions in bright red/yellow.
-    pub fn overlay(&self, pic: &RgbaImage, mask: &RgbaImage) -> RgbaImage {
-        let (pw, ph) = pic.dimensions();
-        let m_full = if mask.dimensions() == (pw, ph) {
-            std::borrow::Cow::Borrowed(mask)
-        } else {
-            std::borrow::Cow::Owned(image::imageops::resize(mask, pw, ph, image::imageops::FilterType::Nearest))
-        };
-        let mut out = pic.clone();
-        for y in 0..ph {
-            let fy = ((y as u64 * self.h as u64) / ph.max(1) as u64).min(self.h.saturating_sub(1) as u64) as usize;
-            for x in 0..pw {
-                let fx = ((x as u64 * self.w as u64) / pw.max(1) as u64).min(self.w.saturating_sub(1) as u64) as usize;
-                let flag = self.flags.get(fy * self.w as usize + fx).copied().unwrap_or(0);
-                let p = out.get_pixel_mut(x, y);
-                let mp = m_full.get_pixel(x, y);
-                if flag != 0 {
-                    // Bright highlight: yellow for wide lines/specks, hot red-pink for bad regions
-                    let hi = if flag & 12 != 0 { [255.0, 40.0, 90.0] } else { [255.0, 220.0, 30.0] };
-                    for c in 0..3 {
-                        p[c] = (p[c] as f32 * 0.35 + hi[c] * 0.65).round() as u8;
-                    }
-                } else {
-                    for c in 0..3 {
-                        p[c] = (p[c] as f32 * 0.65 + mp[c] as f32 * 0.22).round() as u8;
-                    }
-                }
-                p[3] = 255;
-            }
-        }
-        out
-    }
-}
-
-/// Audit a painted `mask` against the scene's Day `pic` for common mask defects:
-/// dimension mismatches, wide magenta strokes, tiny specks, water over warm/dark interiors,
-/// and foliage over flat grey stone/architecture.
-pub fn check_mask(pic: &RgbaImage, mask: &RgbaImage) -> MaskReport {
-    let mut rep = MaskReport::default();
-    if pic.dimensions() != mask.dimensions() {
-        rep.size_mismatch = Some((pic.dimensions(), mask.dimensions()));
-    }
-    let h = ((W as u64 * pic.height() as u64) / pic.width().max(1) as u64).max(1) as u32;
-    rep.w = W;
-    rep.h = h;
-    let n = (W * h) as usize;
-    rep.flags = vec![0u8; n];
-
-    let p_small = image::imageops::resize(pic, W, h, image::imageops::FilterType::Triangle);
-    let m_small = image::imageops::resize(mask, W, h, image::imageops::FilterType::Nearest);
-    let kinds: Vec<MaskKind> = m_small.pixels().map(|p| classify_pixel([p[0], p[1], p[2]])).collect();
-
-    for (p, &k) in m_small.pixels().zip(&kinds) {
-        let hi = p[0].max(p[1]).max(p[2]) as i32;
-        let lo = p[0].min(p[1]).min(p[2]) as i32;
-        if k == MaskKind::Still && hi - lo > 60 {
-            rep.odd_colour_px += 1;
-        }
-    }
-
-    // Check wide magenta strokes from full-res stroke width scaled to work grid.
-    let (iw, ih) = (mask.width().max(1), mask.height().max(1));
-    let widths = stroke_widths(iw, ih, |x, y| classify_pixel([mask.get_pixel(x, y)[0], mask.get_pixel(x, y)[1], mask.get_pixel(x, y)[2]]) == MaskKind::LappingLine);
-    let scale = W as f32 / iw as f32;
-    let mut wide_grid = vec![false; n];
-    for y in 0..ih {
-        for x in 0..iw {
-            let wpx = widths[(y * iw + x) as usize] * scale;
-            if wpx > 3.5 {
-                let lx = ((x as u64 * W as u64 / iw as u64) as usize).min(W as usize - 1);
-                let ly = ((y as u64 * h as u64 / ih as u64) as usize).min(h as usize - 1);
-                wide_grid[ly * W as usize + lx] = true;
-            }
-        }
-    }
-    for comp in components(W, h, |i| wide_grid[i]) {
-        if comp.len() >= 3 {
-            rep.wide_lines += 1;
-            for i in comp {
-                rep.flags[i] |= 2;
-            }
-        }
-    }
-
-    // Specks: tiny isolated non-Still islands (< 4 work pixels).
-    for comp in components(W, h, |i| kinds[i] != MaskKind::Still) {
-        if comp.len() < 4 {
-            rep.specks += 1;
-            for i in comp {
-                rep.flags[i] |= 1;
-            }
-        }
-    }
-
-    // Water regions over warm dry surfaces or dark interior doorways.
-    let p_raw = p_small.as_raw();
-    for comp in components(W, h, |i| kinds[i] == MaskKind::Water) {
-        if comp.len() < 8 {
-            continue;
-        }
-        let bad = comp.iter().filter(|&&i| {
-            let (r, g, b) = (p_raw[i * 4] as i32, p_raw[i * 4 + 1] as i32, p_raw[i * 4 + 2] as i32);
-            let warm_dry = r > b + 28 && r > g + 8;
-            let dark_door = r.max(g).max(b) < 38 && b <= r + 4;
-            warm_dry || dark_door
-        }).count();
-        if bad * 10 >= comp.len() * 7 {
-            rep.water_on_dry += 1;
-            for i in comp {
-                rep.flags[i] |= 4;
-            }
-        }
-    }
-
-    // Foliage regions over flat neutral grey/stone architecture.
-    for comp in components(W, h, |i| matches!(kinds[i], MaskKind::Tree | MaskKind::Bush)) {
-        if comp.len() < 10 {
-            continue;
-        }
-        let stone = comp.iter().filter(|&&i| {
-            let (r, g, b) = (p_raw[i * 4] as i32, p_raw[i * 4 + 1] as i32, p_raw[i * 4 + 2] as i32);
-            r.max(g).max(b) - r.min(g).min(b) < 22 && g <= r.max(b) + 8
-        }).count();
-        if stone * 4 >= comp.len() * 3 {
-            rep.foliage_on_stone += 1;
-            for i in comp {
-                rep.flags[i] |= 8;
-            }
-        }
-    }
-
-    rep
-}
-
-fn components(w: u32, h: u32, pred: impl Fn(usize) -> bool) -> Vec<Vec<usize>> {
-    let (w, h) = (w as usize, h as usize);
-    let n = w * h;
-    let mut seen = vec![false; n];
-    let mut out = Vec::new();
-    let mut stack = Vec::new();
-    for start in 0..n {
-        if seen[start] || !pred(start) {
-            continue;
-        }
-        seen[start] = true;
-        stack.push(start);
-        let mut comp = Vec::new();
-        while let Some(i) = stack.pop() {
-            comp.push(i);
-            let (x, y) = (i % w, i / w);
-            for j in [
-                (x > 0).then(|| i - 1),
-                (x + 1 < w).then(|| i + 1),
-                (y > 0).then(|| i - w),
-                (y + 1 < h).then(|| i + w),
-            ].into_iter().flatten() {
-                if !seen[j] && pred(j) {
-                    seen[j] = true;
-                    stack.push(j);
-                }
-            }
-        }
-        out.push(comp);
-    }
-    out
-}
-
 /// Green, off the falls, on a painted lapping line: its width in work pixels times
 /// LINE_SCALE, at most this; 255 = no lines painted, dashes along every shore. Keep in step
 /// with shader.wgsl.
@@ -311,31 +64,8 @@ pub fn from_painted(img: &RgbaImage) -> RgbaImage {
     }
     let lines = line.pixels().any(|l| l[0] > 0);
     let mut out = image::imageops::blur(&out, 0.8);
-    // When no magenta lines are painted, suppress auto-shoreline dashes next to elevated Tree crowns.
-    let small_kinds: Vec<MaskKind> = small.pixels().map(|p| classify_pixel([p[0], p[1], p[2]])).collect();
-    for y in 0..h {
-        for x in 0..W {
-            let idx = (y * W + x) as usize;
-            let o = out.get_pixel_mut(x, y);
-            if lines {
-                o[1] = line.get_pixel(x, y)[0];
-            } else {
-                let mut near_tree = false;
-                let y0 = y.saturating_sub(3);
-                let y1 = (y + 3).min(h - 1);
-                let x0 = x.saturating_sub(3);
-                let x1 = (x + 3).min(W - 1);
-                'scan: for yy in y0..=y1 {
-                    for xx in x0..=x1 {
-                        if small_kinds[(yy * W + xx) as usize] == MaskKind::Tree {
-                            near_tree = true;
-                            break 'scan;
-                        }
-                    }
-                }
-                o[1] = if near_tree && idx < small_kinds.len() { 190 } else { 255 };
-            }
-        }
+    for (o, l) in out.pixels_mut().zip(line.pixels()) {
+        o[1] = if lines { l[0] } else { 255 };
     }
     // water depth: 0.5 at the shore rising to 1 a few art pixels in (alpha) -> lapping lines a
     // fixed distance off the shore, bigger row wobble in deep water
@@ -407,21 +137,21 @@ fn stroke_widths(w: u32, h: u32, on: impl Fn(u32, u32) -> bool) -> Vec<f32> {
 }
 
 /// Prompt for an AI image generator, with the scene's Day picture attached.
-pub const AI_PROMPT: &str = "Trace the exact silhouettes of the attached artwork into a solid \
-flat-colour animation mask at the exact same size, framing and composition, so the mask lines up \
-pixel for pixel. Do not redraw or shift objects. Paint ONLY with 5 pure flat unshaded colours:\n\
-- Pure red #FF0000: open horizontal water surfaces only (ponds, lakes, rivers, canals, the sea, \
-puddles). Leave boats, bridges, stepping stones, lily pads, reeds, dark doorways, windows, \
-building interiors and shadows #000000.\n\
-- Pure cyan #00FFFF: waterfalls and cascading whitewater only, from the lip to the splash.\n\
-- Pure green #00FF00: leafy tree crowns (dense foliage clusters only, leaving trunks and branches \
-#000000; keep separate trees separated).\n\
-- Pure blue #0000FF: low bushes, shrubs, hedges and flowering foliage only (keep adjacent stone \
-walls, railings, fences, lanterns, banners, roofs and buildings #000000).\n\
-- Pure black #000000: everything else: sky, clouds, ground, paths, stairs, grass, lawns, crops, \
-rocks, buildings, roofs, windows, doorways, stonework, tree trunks and people.\n\
-Flat solid shapes with hard crisp edges. No shading, no gradients, no outlines, no magenta lines, \
-no texture, no glow, no text, no anti-aliasing halos.";
+pub const AI_PROMPT: &str = "Make a segmentation mask of the attached picture for an animated \
+wallpaper. Output exactly the same size, framing and composition as the attached picture, so the \
+mask lines up with it pixel for pixel. Use only five flat colours, no other colours at all:\n\
+- Pure red #FF0000: every area of open water that should ripple: ponds, lakes, rivers, the sea, \
+puddles. Leave lily pads, rocks, reeds, boats and bridges in the water black.\n\
+- Pure cyan #00FFFF: waterfalls and falling water, from the lip where it pours over down to the \
+splash at the bottom.\n\
+- Pure green #00FF00: the leafy crowns of trees that should sway in the wind, each whole \
+crown right up to its outer edge. Leaves only: not trunks, not branches.\n\
+- Pure blue #0000FF: bushes, shrubs and hedges that should sway gently.\n\
+- Pure black #000000: everything else: sky, clouds, ground, grass, lawns, weeds, flowers, crops \
+and garden beds, paths, stairs, buildings, roofs, fences, rocks, tree trunks, people, animals, \
+mountains.\n\
+Flat solid shapes with clean edges. No shading, no gradients, no outlines, no texture, no text, \
+no glow, no anti-aliasing halos. Do not redraw or change the scene; only colour its areas.";
 
 #[cfg(test)]
 mod tests {
@@ -486,59 +216,5 @@ mod tests {
         let v = |x: u32, y: u32| m.get_pixel(x * m.width() / 640, y * m.height() / 400)[1] as i32;
         assert!(v(150, 104) < 20 && v(150, 296) > 235 && (110..145).contains(&v(150, 200)), "{} {} {}", v(150, 104), v(150, 200), v(150, 296));
         assert!(v(450, 398) < 140 && v(450, 398) > 110, "cut off: {}", v(450, 398));
-    }
-
-    #[test]
-    fn classify_pixel_handles_palette_and_fringes() {
-        assert_eq!(super::classify_pixel([255, 0, 0]), super::MaskKind::Water);
-        assert_eq!(super::classify_pixel([0, 255, 255]), super::MaskKind::Waterfall);
-        assert_eq!(super::classify_pixel([0, 255, 0]), super::MaskKind::Tree);
-        assert_eq!(super::classify_pixel([0, 0, 255]), super::MaskKind::Bush);
-        assert_eq!(super::classify_pixel([255, 0, 255]), super::MaskKind::LappingLine);
-        assert_eq!(super::classify_pixel([128, 128, 128]), super::MaskKind::Still);
-        assert_eq!(super::classify_pixel([0, 0, 0]), super::MaskKind::Still);
-    }
-
-    #[test]
-    fn check_mask_flags_wide_lines_specks_and_bad_regions() {
-        let pic = RgbaImage::from_fn(640, 360, |x, y| {
-            if (50..80).contains(&x) && (50..80).contains(&y) {
-                Rgba([140, 140, 145, 255]) // grey stone under blue bush
-            } else if (150..180).contains(&x) && (150..180).contains(&y) {
-                Rgba([25, 20, 20, 255]) // dark doorway under red water
-            } else {
-                Rgba([30, 120, 170, 255]) // blue-green water
-            }
-        });
-        let mask = RgbaImage::from_fn(640, 360, |x, y| {
-            if (50..80).contains(&x) && (50..80).contains(&y) {
-                Rgba([0, 0, 255, 255]) // stone painted blue
-            } else if (150..180).contains(&x) && (150..180).contains(&y) {
-                Rgba([255, 0, 0, 255]) // doorway painted red
-            } else if (200..260).contains(&x) && (200..208).contains(&y) {
-                Rgba([255, 0, 255, 255]) // 8px wide magenta line
-            } else if x == 400 && y == 100 {
-                Rgba([255, 0, 0, 255]) // 1px stray speck
-            } else {
-                Rgba([0, 0, 0, 255])
-            }
-        });
-        let rep = super::check_mask(&pic, &mask);
-        assert_eq!(rep.foliage_on_stone, 1, "{}", rep.summary());
-        assert_eq!(rep.water_on_dry, 1, "{}", rep.summary());
-        assert_eq!(rep.wide_lines, 1, "{}", rep.summary());
-        assert_eq!(rep.specks, 1, "{}", rep.summary());
-    }
-
-    #[test]
-    fn check_mask_passes_clean_scene() {
-        let pic = RgbaImage::from_fn(640, 360, |_, y| {
-            if y < 180 { Rgba([40, 140, 50, 255]) } else { Rgba([20, 130, 170, 255]) }
-        });
-        let mask = RgbaImage::from_fn(640, 360, |_, y| {
-            if y < 180 { Rgba([0, 255, 0, 255]) } else if (180..182).contains(&y) { Rgba([255, 0, 255, 255]) } else { Rgba([255, 0, 0, 255]) }
-        });
-        let rep = super::check_mask(&pic, &mask);
-        assert_eq!(rep.issue_count(), 0, "{}", rep.summary());
     }
 }

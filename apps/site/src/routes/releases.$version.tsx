@@ -1,11 +1,11 @@
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { Changelog } from '../components/Changelog'
 import { DownloadButton } from '../components/DownloadButton'
-import { downloadUrl } from '../content/downloads'
 import { Heading } from '../components/Heading'
 import { Inline } from '../components/Inline'
 import { SectionLink } from '../components/SectionLink'
 import { OldVersionNotice, UpdateBanner } from '../components/UpdateBanner'
+import { downloadUrl } from '../content/downloads'
 import { features } from '../content/features'
 import { journey } from '../content/journey'
 import { shipped as releases } from '../content/releases'
@@ -31,70 +31,78 @@ export const Route = createFileRoute('/releases/$version')({
   component: ReleasePage,
 })
 
-/** The kickstart: download, run, open the settings, then try what this version brought. */
 function Kickstart({ r, newer }: { r: Release; newer?: Release }) {
   const keeps = keepsSettings(r)
   const steps = r.kickstart ?? []
   const size = formatBytes(r.sizeBytes)
   return (
     <section className="kickstart card" aria-labelledby="kickstart">
+      <p className="eyebrow">Quick start</p>
       <Heading level={2} id="kickstart" label="Kickstart">
-        Kickstart
+        Install &amp; try v{r.version}
       </Heading>
-      <ol className="kick-steps">
-        <li>
-          <p className="kick-title">Download the installer</p>
-          <p>
-            {downloadUrl(r.file) ? 'Download' : 'The download link for'} <code>{r.file}</code> ({size})
-            {downloadUrl(r.file) ? ' with the button above.' : ' is coming soon.'}
-          </p>
+
+      <ol className="flow-cards3">
+        <li className="flow-card flat">
+          <span className="icon-well small" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" />
+            </svg>
+          </span>
+          <div>
+            <span className="kicker-meta mono-num">01</span>
+            <b>Download</b>
+            <small className="mono-num">
+              {r.file} {size ? `· ${size}` : downloadUrl(r.file) ? '' : '· soon'}
+            </small>
+          </div>
         </li>
-        <li>
-          <p className="kick-title">Run it</p>
-          <p>
-            {r.installNote ? (
-              <Inline text={r.installNote} />
-            ) : (
-              <>
-                Run the installer, <code>{r.file}</code>.
-              </>
-            )}
-          </p>
+        <li className="flow-card flat">
+          <span className="icon-well small" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M13 2 4 14h7l-1 8 10-12h-7l0-8Z" />
+            </svg>
+          </span>
+          <div>
+            <span className="kicker-meta mono-num">02</span>
+            <b>Run installer</b>
+            <small>{r.installNote ? <Inline text={r.installNote} /> : 'No admin required'}</small>
+          </div>
         </li>
-        <li>
-          <p className="kick-title">Open the settings</p>
-          <p>
-            Open <b>rwall Settings</b> from the Start menu.
-          </p>
-        </li>
-        <li>
-          <p className="kick-title">Try what's new</p>
-          {steps.length ? (
-            <ul className="kick-new">
-              {steps.map((s, i) => (
-                <li key={i}>
-                  <Inline text={s} />
-                </li>
-              ))}
-            </ul>
-          ) : r.note ? (
-            <p>
-              This version has no release notes of its own.
-              {newer ? (
-                <>
-                  {' '}
-                  <Link to="/releases/$version" params={{ version: newer.version }}>
-                    See what's new in {newer.version}
-                  </Link>
-                  .
-                </>
-              ) : null}
-            </p>
-          ) : (
-            <p>This release only fixes things, so there is nothing new to try: just update.</p>
-          )}
+        <li className="flow-card flat">
+          <span className="icon-well small" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0" />
+            </svg>
+          </span>
+          <div>
+            <span className="kicker-meta mono-num">03</span>
+            <b>Open Settings</b>
+            <small>Start menu → rwall Settings</small>
+          </div>
         </li>
       </ol>
+
+      {steps.length ? (
+        <div className="kick-try-box">
+          <p className="kicker-meta mono-num">What to try first</p>
+          <ul className="kick-new">
+            {steps.map((s, i) => (
+              <li key={i}>
+                <Inline text={s} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : r.note && newer ? (
+        <p className="note" style={{ marginTop: 12 }}>
+          Maintenance release ·{' '}
+          <Link to="/releases/$version" params={{ version: newer.version }}>
+            See what's new in v{newer.version} →
+          </Link>
+        </p>
+      ) : null}
+
       {keeps ? (
         <p className="callout-note kick-note">
           <Inline text={keeps} />
@@ -114,22 +122,25 @@ function ReleasePage() {
   return (
     <article className="wrap page release-page">
       <nav className="crumbs" aria-label="Breadcrumb">
-        <Link to="/releases">Releases</Link> <span aria-hidden="true">/</span> <span>{r.version}</span>
+        <Link to="/releases">Releases</Link> <span aria-hidden="true">/</span> <span>v{r.version}</span>
       </nav>
       <header className="page-head">
         <OldVersionNotice version={r.version} />
         <h1>{r.title ?? `RWall ${r.version}`}</h1>
-        <p className="meta">
-          Version {r.version}
+        <p className="meta mono-num">
+          {latest ? (
+            <>
+              <span className="kicker-accent">Latest</span>
+              {' · '}
+            </>
+          ) : null}
+          v{r.version}
           {r.date ? (
             <>
               {' · '}
               <time dateTime={r.date}>{formatDate(r.date)}</time>
             </>
-          ) : (
-            ' · release date not known'
-          )}
-          {latest ? <span className="chip latest-chip">latest</span> : null}
+          ) : null}
         </p>
         <div className="big-download">
           <DownloadButton file={r.file} sizeBytes={r.sizeBytes} sha256={r.sha256} label={`Download RWall ${r.version}`} />
@@ -152,11 +163,11 @@ function ReleasePage() {
       {shippedFeatures.length || shippedJourney.length ? (
         <section aria-labelledby="shipped">
           <Heading level={2} id="shipped" label="Shipped in this version">
-            Shipped in this version
+            Shipped in v{r.version}
           </Heading>
           <div className="grid two">
             {shippedFeatures.length ? (
-              <div className="card shipped-card">
+              <div className="card shipped-card spotlight">
                 <h3>Feature walkthroughs</h3>
                 <ul>
                   {shippedFeatures.map((f) => (
@@ -168,7 +179,7 @@ function ReleasePage() {
               </div>
             ) : null}
             {shippedJourney.length ? (
-              <div className="card shipped-card">
+              <div className="card shipped-card spotlight">
                 <h3>Trials and fixes</h3>
                 <ul>
                   {shippedJourney.map((j) => (
@@ -185,16 +196,16 @@ function ReleasePage() {
 
       <nav className="pager" aria-label="Other versions">
         {older ? (
-          <Link to="/releases/$version" params={{ version: older.version }} className="card pager-prev">
-            <small>Previous version</small>
+          <Link to="/releases/$version" params={{ version: older.version }} className="card pager-prev spotlight">
+            <small>Previous</small>
             {older.title ?? `RWall ${older.version}`}
           </Link>
         ) : (
           <span />
         )}
         {newer ? (
-          <Link to="/releases/$version" params={{ version: newer.version }} className="card pager-next">
-            <small>Next version</small>
+          <Link to="/releases/$version" params={{ version: newer.version }} className="card pager-next spotlight">
+            <small>Next</small>
             {newer.title ?? `RWall ${newer.version}`}
           </Link>
         ) : null}

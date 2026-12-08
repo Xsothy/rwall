@@ -24,15 +24,10 @@ import { writeZip } from './lib/zip.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const HOME = os.homedir()
-const WORKSPACE = path.join(HOME, 'Documents', 'Workspace')
+const WIDGETS = path.join(HOME, 'Documents', 'Workspace', 'Tools', 'wallpaper', 'widgets')
 
-/** @type {{id:string, dir:string}[]} the version is read from each widget.toml */
-const LIST = [
-  // RWall's own widgets live in the desktop crate
-  { id: 'clock', dir: path.join(ROOT, '..', '..', 'crates', 'desktop', 'widgets', 'clock') },
-  // the Savings widget lives with the Lorsothy Savings app (its feed is that app's API)
-  { id: 'savings', dir: path.join(WORKSPACE, 'saving-plan', 'rwall-widget', 'savings') },
-]
+/** @type {{id:string}[]} the version is read from each widget.toml */
+const LIST = [{ id: 'clock' }]
 
 const relHome = (p) => '~/' + path.relative(HOME, p).split(path.sep).join('/')
 const relRoot = (p) => path.relative(ROOT, p).split(path.sep).join('/')
@@ -59,7 +54,8 @@ const releaseDir = path.join(ROOT, 'release', 'widgets')
 mkdirSync(releaseDir, { recursive: true })
 const summary = { generatedBy: 'scripts/build-widgets.mjs', widgets: [] }
 
-for (const { id, dir } of LIST) {
+for (const { id } of LIST) {
+  const dir = path.join(WIDGETS, id)
   const toml = readFileSync(path.join(dir, 'widget.toml'), 'utf8')
   const version = tomlString(toml, 'version')
   if (!version) throw new Error(`${id}: widget.toml has no version`)

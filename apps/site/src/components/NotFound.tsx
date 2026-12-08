@@ -7,7 +7,7 @@ export function NotFound() {
   }, [])
   return (
     <div className="wrap page not-found">
-      <span className="brand-mark big" aria-hidden="true" />
+      <img src="/brand.png?v=2" alt="" width={56} height={56} className="brand-mark big" />
       <h1>Nothing here</h1>
       <p className="lede">This page doesn't exist, or it moved.</p>
       <div className="actions">

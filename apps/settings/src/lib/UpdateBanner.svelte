@@ -1,7 +1,7 @@
 <script>
   // A popup over every page: "RWall Y is out", or the update being downloaded and installed.
   // (It used to be a bar at the top of the page.)
-  import { upd, install, cancel, later, skip, skipPatches, notNow, closeInstall, openLink, mb } from './update.svelte.js';
+  import { upd, install, cancel, later, skip, notNow, closeInstall, openLink, mb } from './update.svelte.js';
 
   const st = $derived(upd.st);
   const m = $derived(st?.latest);
@@ -57,7 +57,6 @@
           <button class="btn" onclick={() => openLink(m.release_url)}>Release notes</button>
           {#if !st.urgent}<button class="btn" onclick={later}>Later</button>{/if}
           <button class="btn" onclick={skip}>Skip this version</button>
-          {#if st.patch_only && !st.urgent}<button class="btn" onclick={() => skipPatches(true)}>Skip small updates</button>{/if}
         </div>
       {/if}
     </div>

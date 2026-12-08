@@ -17,12 +17,11 @@ function FeatureLinks({ slugs }: { slugs?: string[] }) {
   if (!list.length) return null
   return (
     <p className="feature-links">
-      See:{' '}
       {list.map((f, i) => (
         <span key={f.slug}>
-          {i ? ', ' : ''}
+          {i ? ' · ' : ''}
           <SectionLink to="/features" id={f.slug}>
-            {f.title}
+            {f.title} →
           </SectionLink>
         </span>
       ))}
@@ -33,7 +32,7 @@ function FeatureLinks({ slugs }: { slugs?: string[] }) {
 function SourceItem({ s, origin }: { s: Source; origin?: boolean }) {
   const toAdd = s.status === 'to-add'
   return (
-    <li id={`src-${s.id}`} className={`card source${origin ? ' origin' : ''}${toAdd ? ' to-add' : ''}`}>
+    <li id={`src-${s.id}`} className={`card source spotlight${origin ? ' origin' : ''}${toAdd ? ' to-add' : ''}`}>
       {origin ? <p className="eyebrow">{toAdd ? 'Origin: to add' : 'Where RWall started'}</p> : null}
       {toAdd && !origin ? <p className="eyebrow">Source: to add</p> : null}
       <SourceLink source={s} />
@@ -48,7 +47,10 @@ function Part({ label, lines, tone }: { label: string; lines: string[]; tone: st
   if (!lines.length) return null
   return (
     <div className={`jpart ${tone}`}>
-      <p className="jpart-h">{label}</p>
+      <p className="jpart-h">
+        <span aria-hidden="true">{tone === 'problem' ? '✕ ' : tone === 'fix' ? '✓ ' : '→ '}</span>
+        {label}
+      </p>
       {lines.map((l, i) => (
         <p key={i}>
           <Inline text={l} />
@@ -61,33 +63,35 @@ function Part({ label, lines, tone }: { label: string; lines: string[]; tone: st
 function JourneyItem({ j }: { j: JourneyEntry }) {
   const hasPage = !!j.version && releases.some((r) => r.version === j.version)
   return (
-    <li className="card journey-entry">
+    <li className="card journey-entry spotlight reveal">
       <div className="journey-head">
         <Heading level={4} id={j.slug} className="journey-title">
           {j.title}
         </Heading>
         {j.version ? (
-          hasPage ? (
-            <Link to="/releases/$version" params={{ version: j.version }} className="chip">
-              fixed in {j.version}
-            </Link>
-          ) : (
-            <span className="chip">fixed in {j.version}</span>
-          )
+          <span className="kicker-meta mono-num">
+            {hasPage ? (
+              <Link to="/releases/$version" params={{ version: j.version }}>
+                Fixed v{j.version}
+              </Link>
+            ) : (
+              `Fixed v${j.version}`
+            )}
+          </span>
         ) : null}
       </div>
       <div className={j.media.length ? 'journey-grid' : 'journey-grid no-media'}>
         <div className="journey-text">
-          <Part label="What went wrong" lines={j.problem.slice(0, 1)} tone="problem" />
-          <Part label="What fixed it" lines={j.fix.slice(0, 1)} tone="fix" />
+          <Part label="Problem" lines={j.problem.slice(0, 1)} tone="problem" />
+          <Part label="Fix" lines={j.fix.slice(0, 1)} tone="fix" />
           <details className="fold small">
             <summary>
-              <span>The whole story</span>
+              <span>Full notes</span>
             </summary>
             <div className="journey-full">
               <Part label="Tried" lines={j.tried} tone="tried" />
-              <Part label="What went wrong" lines={j.problem} tone="problem" />
-              <Part label="What fixed it" lines={j.fix} tone="fix" />
+              <Part label="Problem" lines={j.problem} tone="problem" />
+              <Part label="Fix" lines={j.fix} tone="fix" />
             </div>
           </details>
         </div>
@@ -103,7 +107,6 @@ function JourneyItem({ j }: { j: JourneyEntry }) {
   )
 }
 
-/** The label beside a step on the timeline: its RWall version, or where it sits before the first release. */
 function chapterLabel(c: OriginChapter, n: number) {
   return c.version ?? (n === 1 ? 'The idea' : 'Start')
 }
@@ -112,20 +115,34 @@ function ChapterContent({ c, n }: { c: OriginChapter; n: number }) {
   const srcs = (c.sourceIds ?? []).map((id) => sources.find((s) => s.id === id)).filter((s) => !!s)
   const feature = c.featureSlug ? features.find((f) => f.slug === c.featureSlug) : undefined
   const hasPage = !!c.version && releases.some((r) => r.version === c.version)
-  // the starter picture became Retro, the main theme
   const theme = c.id === 'origin-first-picture'
+  const lead = c.body[0]
+  const rest = c.body.slice(1)
+
   return (
-    <div className="card chapter-card">
-      <p className="chapter-when">
-        Step {n} · {c.version ? `shipped in ${c.version}` : 'before the first release'}
+    <div className="card chapter-card spotlight">
+      {c.media ? <Media media={c.media} className="chapter-media top" /> : null}
+      <p className="chapter-when mono-num">
+        0{n} · {c.version ? `v${c.version}` : 'Pre-release'}
       </p>
       <h3>{c.title}</h3>
-      {c.body.map((p, i) => (
-        <p key={i}>
-          <Inline text={p} />
+      {lead ? (
+        <p>
+          <Inline text={lead} />
         </p>
-      ))}
-      {c.media ? <Media media={c.media} className="chapter-media" /> : null}
+      ) : null}
+      {rest.length ? (
+        <details className="fold small">
+          <summary>
+            <span>More context ({rest.length})</span>
+          </summary>
+          {rest.map((p, i) => (
+            <p key={i}>
+              <Inline text={p} />
+            </p>
+          ))}
+        </details>
+      ) : null}
       {srcs.length || feature || hasPage || theme ? (
         <ul className="chapter-chips" aria-label="Links for this step">
           {srcs.map((s) =>
@@ -151,14 +168,14 @@ function ChapterContent({ c, n }: { c: OriginChapter; n: number }) {
           {hasPage ? (
             <li>
               <Link className="lchip" to="/releases/$version" params={{ version: c.version! }}>
-                <small>Release notes</small>RWall {c.version} <span aria-hidden="true">→</span>
+                <small>Release</small>v{c.version} <span aria-hidden="true">→</span>
               </Link>
             </li>
           ) : null}
           {feature ? (
             <li>
               <SectionLink to="/features" id={feature.slug} className="lchip">
-                <small>How it works</small>
+                <small>Feature</small>
                 {feature.title} <span aria-hidden="true">→</span>
               </SectionLink>
             </li>
@@ -166,7 +183,7 @@ function ChapterContent({ c, n }: { c: OriginChapter; n: number }) {
           {theme ? (
             <li>
               <Link className="lchip" to="/themes" hash="t-retro">
-                <small>Theme</small>Retro, the main theme <span aria-hidden="true">→</span>
+                <small>Theme</small>Retro <span aria-hidden="true">→</span>
               </Link>
             </li>
           ) : null}
@@ -176,7 +193,6 @@ function ChapterContent({ c, n }: { c: OriginChapter; n: number }) {
   )
 }
 
-/** The origin page (/origin): the owner's timeline, then sources, trials and fixes, ideas, credits. */
 export function Origin() {
   const used = sources.filter((s) => s.status !== 'idea')
   const ideas = sources.filter((s) => s.status === 'idea')
@@ -207,7 +223,6 @@ export function Origin() {
           <Heading level={2} id="trials">
             Trials and fixes
           </Heading>
-          <p className="sub-lede">The experiments behind RWall: what was tried, what went wrong, and what fixed it.</p>
           <ol className="journey">
             {journey.map((j) => (
               <JourneyItem key={j.slug} j={j} />
@@ -236,24 +251,31 @@ export function Origin() {
         {credits.length ? (
           <ul className="credit-list">
             {credits.map((c) => (
-              <li key={c.id} className="card">
-                <b>
-                  <a href={c.url} target="_blank" rel="noopener noreferrer">
-                    {c.what}
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </a>
-                </b>{' '}
-                by {c.by}
-                {c.license ? (
-                  creditLicenseUrls[c.id] ? (
-                    <a className="chip" href={creditLicenseUrls[c.id]} target="_blank" rel="noopener noreferrer">
-                      {c.license}
-                      <span className="sr-only"> licence (opens in a new tab)</span>
+              <li key={c.id} className="card spotlight">
+                <div className="credit-top">
+                  <b>
+                    <a href={c.url} target="_blank" rel="noopener noreferrer">
+                      {c.what}
+                      <span className="sr-only"> (opens in a new tab)</span>
                     </a>
-                  ) : (
-                    <span className="chip">{c.license}</span>
-                  )
-                ) : null}
+                  </b>
+                  <span className="meta">
+                    <span>by {c.by}</span>
+                    {c.license ? (
+                      <>
+                        <span className="sep" aria-hidden="true">·</span>
+                        {creditLicenseUrls[c.id] ? (
+                          <a className="mono-num" href={creditLicenseUrls[c.id]} target="_blank" rel="noopener noreferrer">
+                            {c.license}
+                            <span className="sr-only"> licence (opens in a new tab)</span>
+                          </a>
+                        ) : (
+                          <span className="mono-num">{c.license}</span>
+                        )}
+                      </>
+                    ) : null}
+                  </span>
+                </div>
                 <p>{c.usedFor}</p>
               </li>
             ))}

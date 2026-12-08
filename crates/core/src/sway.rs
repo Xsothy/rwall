@@ -15,7 +15,7 @@
 //!
 //! The shader gets `map()`: per cell (K per art pixel) where to read the picture from (r, g =
 //! offset in cells + 128).
-use image::{GrayAlphaImage, LumaA, Rgba, RgbaImage};
+use image::{Rgba, RgbaImage};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 use std::f32::consts::TAU;
@@ -94,7 +94,7 @@ pub struct Sway {
     owner: Vec<u32>,
     /// anything the mask calls leaves (not background to fill gaps from)
     leafy: Vec<bool>,
-    map: GrayAlphaImage,
+    map: RgbaImage,
     counts: [usize; 3],
 }
 
@@ -107,14 +107,13 @@ impl Sway {
         let n = gw * gh;
         let kk = (K * K) as f32;
         let tri = image::imageops::FilterType::Triangle;
-        let m = image::imageops::resize(mask, gw as u32, gh as u32, image::imageops::FilterType::Nearest);
+        let m = image::imageops::resize(mask, gw as u32, gh as u32, tri);
         // 1 = trees (green), 2 = bushes (blue); red water, black and outlines stay still
         let kind: Vec<u8> = m
             .pixels()
-            .map(|p| match crate::motion::classify_pixel([p[0], p[1], p[2]]) {
-                crate::motion::MaskKind::Tree => 1,
-                crate::motion::MaskKind::Bush => 2,
-                _ => 0,
+            .map(|p| {
+                let [r, g, b] = [p[0] as i32, p[1] as i32, p[2] as i32];
+                if g - r.max(b) > 100 { 1 } else if b - r.max(g) > 100 { 2 } else { 0 }
             })
             .collect();
         let leafy: Vec<bool> = kind.iter().map(|&k| k > 0).collect();
@@ -130,16 +129,14 @@ impl Sway {
         let zero = vec![0u32; n];
         let centres = peaks(&d, gw, gh, &|i| leaf[i] && d[i] >= 3.0 * K as f32, 8 * K, &zero);
         let mut crown = vec![0u32; n];
-        let seed_kind: Vec<u8> = std::iter::once(0).chain(centres.iter().map(|&i| kind[i])).collect();
         let seeds: Vec<(usize, u32)> = centres.iter().enumerate().map(|(k, &i)| (i, k as u32 + 1)).collect();
-        flood(&seeds, &d, gw, gh, &mut crown, &|i, l| leaf[i] && kind[i] == seed_kind[l as usize]);
+        flood(&seeds, &d, gw, gh, &mut crown, &|i, _| leaf[i]);
         let mut nc = centres.len() as u32;
         // leafy patches no centre reached (small or thin): one crown each
         for i in 0..n {
             if leaf[i] && crown[i] == 0 {
                 nc += 1;
-                let k0 = kind[i];
-                fill(i, nc, gw, gh, &mut crown, &|j| leaf[j] && kind[j] == k0);
+                fill(i, nc, gw, gh, &mut crown, &|j| leaf[j]);
             }
         }
         let nc = nc as usize;
@@ -296,13 +293,13 @@ impl Sway {
             cells,
             owner,
             leafy,
-            map: GrayAlphaImage::from_pixel(gw as u32, gh as u32, LumaA([128, 128])),
+            map: RgbaImage::from_pixel(gw as u32, gh as u32, Rgba([128, 128, 0, 255])),
             counts,
         })
     }
 
     /// Where every cell reads the picture from, for the shader.
-    pub fn map(&self) -> &GrayAlphaImage {
+    pub fn map(&self) -> &RgbaImage {
         &self.map
     }
 
@@ -319,7 +316,7 @@ impl Sway {
     /// Unlike the article (10 poses a second, whole art pixels) every frame is posed and clumps
     /// step by half art pixels (a cell): its sprites are tiny, but an art pixel of a painted
     /// wallpaper is ~4 screen pixels, and jumps that big held for 0.4 s looked choppy.
-    pub fn step(&mut self, t: f32, dt: f32, wind: f32, size: f32) -> Option<&GrayAlphaImage> {
+    pub fn step(&mut self, t: f32, dt: f32, wind: f32, size: f32) -> Option<&RgbaImage> {
         let wf = wind.abs().min(2.5);
         // past the article's wind it grows more slowly, so a gale stays readable
         let gs = if wf < 1.0 { wf } else { 1.0 + 0.5 * (wf - 1.0) };
@@ -362,7 +359,9 @@ impl Sway {
     fn draw(&mut self) {
         let (w, h) = (self.gw as i32, self.gh as i32);
         let buf: &mut [u8] = &mut self.map;
-        buf.fill(128);
+        for px in buf.chunks_exact_mut(4) {
+            px.copy_from_slice(&[128, 128, 0, 255]);
+        }
         // what a lifted clump uncovers: what lay just behind it, dragged along (the leaves next to
         // it, or at the outline the background), so the gap shows the painting, never a dark
         // crack. The background only when nothing but this clump lies between: through the
@@ -384,8 +383,8 @@ impl Sway {
                         !leafy[q] || owner[q] == k as u32
                     });
                 if clear {
-                    buf[i * 2] = (128 + ox) as u8;
-                    buf[i * 2 + 1] = (128 + oy) as u8;
+                    buf[i * 4] = (128 + ox) as u8;
+                    buf[i * 4 + 1] = (128 + oy) as u8;
                 }
             }
         }
@@ -396,9 +395,8 @@ impl Sway {
                 let i = i as usize;
                 let (tx, ty) = ((i % self.gw) as i32 + ox, (i / self.gw) as i32 + oy);
                 if tx >= 0 && ty >= 0 && tx < w && ty < h {
-                    let j = (ty * w + tx) as usize * 2;
-                    buf[j] = (128 + ox) as u8;
-                    buf[j + 1] = (128 + oy) as u8;
+                    let j = (ty * w + tx) as usize * 4;
+                    buf[j..j + 3].copy_from_slice(&[(128 + ox) as u8, (128 + oy) as u8, 0]);
                 }
             }
         }
@@ -705,23 +703,6 @@ mod tests {
     }
 
     #[test]
-    fn blue_bush_beside_green_tree_stays_a_bush() {
-        let (pic, _) = scene();
-        let mask = RgbaImage::from_fn(480, 270, |x, y| {
-            let d = |cx: f32, cy: f32| ((x as f32 - cx).powi(2) + (y as f32 - cy).powi(2)).sqrt();
-            if d(150.0, 120.0) < 40.0 {
-                Rgba([0, 255, 0, 255])
-            } else if d(196.0, 120.0) < 12.0 {
-                Rgba([0, 0, 255, 255])
-            } else {
-                Rgba([0, 0, 0, 255])
-            }
-        });
-        let s = Sway::build(&pic, &mask, 270.0).expect("leaves");
-        assert_eq!(s.counts, [1, 1, 0], "{}", s.summary());
-    }
-
-    #[test]
     fn clumps_follow_the_drawn_blobs() {
         // each clump's centre sits near the middle of a drawn blob (bright spot), not on a line
         let (pic, mask) = scene();
@@ -763,7 +744,7 @@ mod tests {
         for i in 0..400 {
             assert!(s.step(i as f32 * 0.05, 0.05, 0.0, 1.0).is_none(), "nothing moves without wind");
         }
-        assert!(s.map().pixels().all(|p| p.0 == [128, 128]));
+        assert!(s.map().pixels().all(|p| p.0 == [128, 128, 0, 255]));
     }
 
     #[test]
@@ -823,6 +804,7 @@ mod tests {
             let m = m.clone();
             let far = s.clumps.iter().map(|c| c.off[0].abs().max(c.off[1].abs())).max().unwrap_or(0) as f32;
             for (k, p) in m.pixels().enumerate() {
+                assert_eq!(p[2], 0, "no darkened cells");
                 let (sx, sy) = ((k % s.gw) as i32 - (p[0] as i32 - 128), (k / s.gw) as i32 - (p[1] as i32 - 128));
                 assert!(sx >= 0 && sy >= 0 && sx < w && sy < h, "cell {k} reads off the picture");
                 if s.leafy[k] && !s.leafy[(sy * w + sx) as usize] {
@@ -832,7 +814,7 @@ mod tests {
                 }
             }
             // cells a moving clump left that no clump covers now: they read the painting as is
-            let mut covered = vec![false; s.gw * s.gh];
+            let mut covered = vec![false; m.len() / 4];
             for c in &s.clumps {
                 for &j in &s.cells[c.cells.0..c.cells.1] {
                     let (tx, ty) = ((j as usize % s.gw) as i32 + c.off[0], (j as usize / s.gw) as i32 + c.off[1]);

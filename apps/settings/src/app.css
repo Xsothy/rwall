@@ -294,7 +294,6 @@ mark { background: var(--sun-soft); color: inherit; border-radius: 2px; }
 .upd-text b { font-weight: 600; font-size: 15px; }
 .upd-text span { color: var(--muted); font-size: 13px; }
 .upd-text span.err { color: var(--bad); }
-.upd-small { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .upd-text ul { margin: 6px 0 0; padding-left: 20px; font-size: 13px; }
 .upd-banner .actions, .upd-card .actions { margin-top: 0; }
 .upd-progress { height: 8px; border-radius: 999px; background: var(--sunk); border: 1px solid var(--line); overflow: hidden; }

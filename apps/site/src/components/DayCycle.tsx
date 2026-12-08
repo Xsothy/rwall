@@ -1,7 +1,13 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { formatClock, pictureWeights, SLOTS } from '../lib/dayCycle'
 
 const LABEL: Record<(typeof SLOTS)[number], string> = { night: 'Night', dawn: 'Dawn', day: 'Day', dusk: 'Dusk' }
+const PRESETS = [
+  { slot: 'night' as const, label: 'Night', minute: 1320 },
+  { slot: 'dawn' as const, label: 'Dawn', minute: 360 },
+  { slot: 'day' as const, label: 'Day', minute: 720 },
+  { slot: 'dusk' as const, label: 'Dusk', minute: 1080 },
+]
 
 /**
  * A 24 h slider over the Retro theme's four pictures, blended with RWall's own weights
@@ -9,7 +15,7 @@ const LABEL: Record<(typeof SLOTS)[number], string> = { night: 'Night', dawn: 'D
  */
 export function DayCycle({ headingLevel = 2 }: { headingLevel?: 2 | 3 | 4 } = {}) {
   const H = `h${headingLevel}` as 'h2' | 'h3' | 'h4'
-  const id = useId()
+  const id = 'rwall-daycycle'
   const [minute, setMinute] = useState(17 * 60 + 40)
   const [broken, setBroken] = useState(false)
   const w = pictureWeights(minute)
@@ -26,7 +32,24 @@ export function DayCycle({ headingLevel = 2 }: { headingLevel?: 2 | 3 | 4 } = {}
 
   return (
     <section className="daycycle card" aria-labelledby={`${id}-h`}>
-      <H id={`${id}-h`} className="daycycle-title">Slide through a day</H>
+      <div className="daycycle-head">
+        <H id={`${id}-h`} className="daycycle-title">
+          Slide through a day
+        </H>
+        <div className="seg daycycle-presets" role="group" aria-label="Jump to time of day">
+          {PRESETS.map((p) => (
+            <button
+              key={p.slot}
+              type="button"
+              aria-pressed={Math.abs(minute - p.minute) <= 15}
+              onClick={() => setMinute(p.minute)}
+            >
+              <i className={`swatch ${p.slot}`} aria-hidden="true" />
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="daycycle-stage" aria-hidden={broken ? undefined : true}>
         {broken ? (
           <div className="media-missing" role="img" aria-label="Retro theme pictures">
@@ -45,7 +68,7 @@ export function DayCycle({ headingLevel = 2 }: { headingLevel?: 2 | 3 | 4 } = {}
             />
           ))
         )}
-        <output className="daycycle-time" htmlFor={`${id}-r`}>
+        <output className="daycycle-time mono-num" htmlFor={`${id}-r`}>
           {formatClock(minute)}
         </output>
       </div>
@@ -53,6 +76,7 @@ export function DayCycle({ headingLevel = 2 }: { headingLevel?: 2 | 3 | 4 } = {}
         <label htmlFor={`${id}-r`}>Time of day</label>
         <input
           id={`${id}-r`}
+          className="sky-range"
           type="range"
           min={0}
           max={1439}
@@ -61,15 +85,15 @@ export function DayCycle({ headingLevel = 2 }: { headingLevel?: 2 | 3 | 4 } = {}
           aria-valuetext={`${formatClock(minute)}: ${shown}`}
           onChange={(e) => setMinute(Number(e.currentTarget.value))}
         />
-        <div className="ticks" aria-hidden="true">
-          <span>00</span>
-          <span>06</span>
-          <span>12</span>
-          <span>18</span>
-          <span>24</span>
+        <div className="ticks mono-num" aria-hidden="true">
+          <span>00:00</span>
+          <span>06:00</span>
+          <span>12:00</span>
+          <span>18:00</span>
+          <span>24:00</span>
         </div>
         <p className="daycycle-mix">
-          <b>{formatClock(minute)}</b> {shown}
+          <b className="mono-num">{formatClock(minute)}</b> {shown}
         </p>
       </div>
       <p className="note">

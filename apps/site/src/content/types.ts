@@ -1,6 +1,5 @@
 // The content contract. Every page renders from data files in src/content/ that follow these
 // types, so adding a release, a theme, a walkthrough or a source never touches a component.
-import type { PromptConfig } from '../lib/scenePrompts'
 
 /** A picture, a short clip, or a clearly marked slot for media that still has to be captured. */
 export type Media =
@@ -208,10 +207,6 @@ export type Theme = {
   sha256?: string
   /** optional short description, only facts */
   blurb?: string
-  /** category for browsing and prompt defaults (e.g. 'Forest and nature', 'Cyberpunk and neon') */
-  category?: string
-  /** structured prompt variables used to generate/recreate this theme */
-  prompt?: Partial<PromptConfig>
   /** marks a theme whose source pictures still wait on an owner decision */
   pending?: string
 }
@@ -243,8 +238,6 @@ export type Widget = {
   sha256?: string
   /** picture for the catalog (a path under /public); the Settings widgets page until the widget has its own */
   thumb?: string
-  /** oldest RWall that can run it (catalog.json `min_version`; default 0.9.0) */
-  minVersion?: string
 
   /** true when the RWall installer already puts it in the widgets folder */
   bundled: boolean

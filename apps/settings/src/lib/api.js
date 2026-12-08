@@ -40,7 +40,7 @@ const M = {
 };
 const G = { cancel: false };
 const U = {
-  current: '0.8.0', skipped: null, skipPatches: false, later: false, cancel: false, last_check: Date.now() / 1000 - 3 * 3600, last_attempt: Date.now() / 1000 - 3 * 3600,
+  current: '0.8.0', skipped: null, later: false, cancel: false, last_check: Date.now() / 1000 - 3 * 3600, last_attempt: Date.now() / 1000 - 3 * 3600,
   latest: { version: '0.9.0', date: '2026-12-20', title: 'Themes and a calmer widget', release_url: 'https://rwall.lorsothy.app/releases/0.9.0', message: null,
     notes: ['Pick a theme from the site and add it in one click', 'The weather widget can fold away to a small dot', 'Rain sounds follow the real rain'],
     tips: ['Open **Themes** in Settings and press **Add** on one you like.', 'Click the widget’s top bar to fold it.'] },
@@ -48,9 +48,8 @@ const U = {
 function updStatus() {
   const check = M.doc.updates?.check !== false;
   const newer = U.latest.version !== U.current;
-  const patchOnly = U.latest.version.split('.').slice(0, 2).join('.') === U.current.split('.').slice(0, 2).join('.');
-  return { current: U.current, check, placeholder: false, latest: U.latest, newer, offer: check && newer && !U.later && U.skipped !== U.latest.version && !(U.skipPatches && patchOnly), urgent: false,
-    skipped: U.skipped, skip_patches: U.skipPatches, patch_only: patchOnly, last_check: U.last_check, last_attempt: U.last_attempt, last_error: null, last_error_detail: null, busy: false,
+  return { current: U.current, check, placeholder: false, latest: U.latest, newer, offer: check && newer && !U.later && U.skipped !== U.latest.version, urgent: false,
+    skipped: U.skipped, last_check: U.last_check, last_attempt: U.last_attempt, last_error: null, last_error_detail: null, busy: false,
     download_page: 'https://rwall.lorsothy.app/releases', now: Date.now() / 1000 };
 }
 const getP = (o, p) => p.reduce((a, k) => (a == null ? undefined : a[k]), o);
@@ -135,7 +134,6 @@ async function mock(cmd, a) {
     case 'update_check': if (!a.auto) await new Promise((r) => setTimeout(r, 900)); U.last_attempt = U.last_check = Date.now() / 1000; return updStatus();
     case 'update_later': U.later = true; return updStatus();
     case 'update_skip': U.skipped = U.latest.version; return updStatus();
-    case 'update_skip_patches': U.skipPatches = a.on; return updStatus();
     case 'update_set_check': setP(M.doc, ['updates', 'check'], a.on); return updStatus();
     case 'update_now_requested': return false;
     case 'update_cancel': U.cancel = true; return null;

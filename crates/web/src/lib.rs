@@ -36,7 +36,6 @@ pub struct Preview {
     /// weather look: index into weather::SIMS (0 = none here, there is no live reading)
     sim: usize,
     wind: Option<f32>,
-    wind_gusts: Option<bool>,
     /// the time asked for and the time shown (glides there like the desktop's time-lapse)
     target: f32,
     shown: f32,
@@ -106,7 +105,7 @@ impl Preview {
         let config_text = if config.trim().is_empty() { config::TEMPLATE.to_string() } else { config };
         let settings = config::load_str(&config_text, Path::new("."), None).map_err(err)?;
 
-        let mask_img = decode(&mask, "mask")?.map(|m| m.resize_to_fill(bw, bh, image::imageops::FilterType::Nearest).to_rgba8());
+        let mask_img = decode(&mask, "mask")?.map(|m| m.resize_to_fill(bw, bh, image::imageops::FilterType::Triangle).to_rgba8());
         let motion_map = mask_img.as_ref().map_or_else(|| Img::new(1, 1), motion::from_painted);
         let drawn = pics[2].as_ref().or(pics[0].as_ref()).or(pics.iter().flatten().next()).unwrap();
         let leaves = mask_img.as_ref().and_then(|m| sway::Sway::build(drawn, m, settings.effects.pixel_rows));
@@ -130,7 +129,7 @@ impl Preview {
         );
         let day_mid = (RISE + SET) / 2.0;
         Ok(Preview {
-            gpu, config_text, settings, sim: 0, wind: None, wind_gusts: None, target: day_mid, shown: day_mid,
+            gpu, config_text, settings, sim: 0, wind: None, target: day_mid, shown: day_mid,
             own_light, horizon, leaves, time: 0.0, last: None, backend, timings,
         })
     }
@@ -146,7 +145,7 @@ impl Preview {
         Ok(())
     }
 
-    /// A weather look by name: none, clear, rain, storm or snow (the widget's buttons).
+    /// A weather look by name: none, clear, cloudy, rain, storm, fog or snow (the widget's buttons).
     pub fn set_weather(&mut self, name: &str) -> Result<(), JsError> {
         self.sim = match name {
             "" | "none" => 0,
@@ -158,21 +157,6 @@ impl Preview {
     /// Wind from -2 (gale to the left) to 2 (gale to the right); `NaN` = the look's own wind.
     pub fn set_wind(&mut self, wind: f32) {
         self.wind = (!wind.is_nan()).then_some(wind.clamp(-2.0, 2.0));
-    }
-
-    /// Effective wind currently driving the scene (-2..2): manual override or the active weather look's wind.
-    pub fn wind(&self) -> f32 {
-        self.wind.unwrap_or(self.settings.effects.wind)
-    }
-
-    /// Turn curling wind-gust ribbons on (`true`) or off (`false`).
-    pub fn set_wind_gusts(&mut self, on: bool) {
-        self.wind_gusts = Some(on);
-    }
-
-    /// Whether curling wind-gust ribbons are currently enabled.
-    pub fn wind_gusts(&self) -> bool {
-        self.wind_gusts.unwrap_or(self.settings.effects.wind_gusts)
     }
 
     /// Use another wallpaper.toml (its preset, effects, light and weather looks).
@@ -197,9 +181,6 @@ impl Preview {
         let mut fx = self.settings.effects.clone();
         if let Some(w) = self.wind {
             fx.wind = w;
-        }
-        if let Some(g) = self.wind_gusts {
-            fx.wind_gusts = g;
         }
         self.time += dt * fx.speed;
         let d = clock_diff(self.shown, self.target);

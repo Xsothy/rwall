@@ -210,8 +210,14 @@ export function PlainLive() {
         </span>
       </div>
       <figcaption>
-        The Retro scene, RWall's main theme, rendered by RWall itself with the weather widget's <b>Storm</b> look: rain
-        on the ponds, wind in the trees, lightning.
+        <span className="plainlive-legend mono-num">
+          <span>Plain</span>
+          <span aria-hidden="true">↔</span>
+          <b>Live</b>
+        </span>
+        <span className="plainlive-hint mono-num" aria-hidden="true">
+          ← → · {shown}%
+        </span>
       </figcaption>
     </figure>
   )

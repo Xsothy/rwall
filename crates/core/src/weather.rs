@@ -406,23 +406,25 @@ mod tests {
 }
 
 /// Weather looks you can force from the widget or `[weather] simulate`. Index 0 = live.
-pub const SIMS: [&str; 5] = ["live", "clear", "rain", "storm", "snow"];
+pub const SIMS: [&str; 7] = ["live", "clear", "cloudy", "rain", "storm", "fog", "snow"];
 
-/// A made-up observation for simulation `sim` (1..=4), keeping the real reading's
+/// A made-up observation for simulation `sim` (1..=6), keeping the real reading's
 /// temperature/sun times when there is one. `day` picks clear day vs clear night.
 pub fn synth(sim: usize, base: Option<&WeatherNow>, day: bool) -> WeatherNow {
     let mut w = base.cloned().unwrap_or(WeatherNow {
-        cond: if day { "clear_day" } else { "clear_night" }, wind_kmh: 8.0, temp_c: 28.0, rain_mm_h: 0.0,
+        cond: "cloudy", wind_kmh: 8.0, temp_c: 28.0, rain_mm_h: 0.0,
         sunrise_min: 360.0, sunset_min: 1080.0, utc_offset_s: 0,
-        code: 0, is_day: day, feels_c: 30.0, humidity: 70.0, hourly: Vec::new(), cloud_cover: 50.0,
+        code: 3, is_day: day, feels_c: 30.0, humidity: 70.0, hourly: Vec::new(), cloud_cover: 50.0,
         source: String::new(),
     });
     // (condition, WMO code, cloud %, rain mm/h, wind km/h). Rain blows hard and a storm as
     // hard as the wallpaper goes (50 km/h = wind 2.0): you pick them to see the weather
     let (cond, code, cloud, rain, wind) = match SIMS.get(sim).copied().unwrap_or("live") {
         "clear" => (if day { "clear_day" } else { "clear_night" }, 0, 5.0, 0.0, 6.0),
+        "cloudy" => ("cloudy", 3, 90.0, 0.0, 10.0),
         "rain" => ("rain", 63, 100.0, 4.0, 35.0),
         "storm" => ("storm", 95, 100.0, 12.0, 50.0),
+        "fog" => ("fog", 45, 80.0, 0.0, 3.0),
         "snow" => ("snow", 73, 90.0, 0.0, 12.0),
         _ => return w,
     };

@@ -65,14 +65,6 @@ export async function skip() {
   try { upd.st = await call('update_skip'); toast('Skipped. RWall will tell you about the next version'); } catch (e) { toast(String(e), true); }
 }
 
-/** "Skip small updates" (0.0.x): saved in rwall-state.json; the Updates page can turn it back off. */
-export async function skipPatches(on) {
-  try {
-    upd.st = await call('update_skip_patches', { on });
-    toast(on ? 'OK. RWall won’t tell you about small updates' : 'RWall will tell you about small updates again');
-  } catch (e) { toast(String(e), true); }
-}
-
 /** The "Check for updates" switch: saved in wallpaper.toml with its comments kept. */
 export async function setCheck(on) {
   if (app.snap) (app.snap.doc.updates ??= {}).check = on;

@@ -11,21 +11,23 @@ export function DownloadButton({
   label = "Download",
   sha256,
   help = true,
+  showMeta = true,
 }: {
   file: string;
   sizeBytes?: number;
   label?: string;
   sha256?: string;
   help?: boolean;
+  showMeta?: boolean;
 }) {
   const url = downloadUrl(file);
   const size = sizeBytes ? formatBytes(sizeBytes) : "";
-  const meta = (
+  const meta = showMeta ? (
     <span className="download-meta">
       <code>{file}</code>
       {size ? <span> · {size}</span> : null}
     </span>
-  );
+  ) : null;
   if (!url) {
     return (
       <div className="download">

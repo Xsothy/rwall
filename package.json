@@ -1,9 +1,15 @@
 {
   "name": "rwall",
   "private": true,
+  "workspaces": [
+    "apps/site"
+  ],
   "scripts": {
-    "site:dev": "npm --prefix apps/site run dev",
-    "site:build": "npm --prefix apps/site run build",
-    "site:typecheck": "npm --prefix apps/site run typecheck"
+    "dev": "npm run dev --workspace=apps/site",
+    "build": "npm run build --workspace=apps/site",
+    "lint": "npm run typecheck --workspace=apps/site",
+    "site:dev": "npm run dev --workspace=apps/site",
+    "site:build": "npm run build --workspace=apps/site",
+    "site:typecheck": "npm run typecheck --workspace=apps/site"
   }
 }
