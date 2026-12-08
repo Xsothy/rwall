@@ -6,7 +6,7 @@
   "scripts": {
     "wasm": "node scripts/build-wasm.mjs",
     "dev": "vite dev --host 0.0.0.0 --port 3000",
-    "prebuild": "node scripts/check-update-manifest.mjs && node scripts/write-catalog.mjs --check",
+    "prebuild": "node scripts/build-wasm.mjs && node scripts/check-update-manifest.mjs && node scripts/write-catalog.mjs --check",
     "build": "NODE_OPTIONS=--dns-result-order=ipv4first vite build && node scripts/write-404.mjs && node scripts/write-catalog.mjs",
     "preview": "node scripts/serve.mjs",
     "typecheck": "tsc --noEmit",

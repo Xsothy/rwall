@@ -7,7 +7,7 @@
 //   rustup target add wasm32-unknown-unknown
 //   cargo install wasm-bindgen-cli --version <version from Cargo.lock> --locked
 import { execFileSync } from 'node:child_process'
-import { readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,13 +16,22 @@ const repo = path.resolve(site, '../..')
 const out = path.join(site, 'src', 'preview')
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: repo, stdio: 'inherit' })
 
-const lock = readFileSync(path.join(repo, 'Cargo.lock'), 'utf8')
-const want = lock.match(/name = "wasm-bindgen"\nversion = "([^"]+)"/)?.[1]
+const hasFallback =
+  existsSync(path.join(out, 'rwall_web.ts')) || existsSync(path.join(out, 'rwall_web.js'))
+const lockPath = path.join(repo, 'Cargo.lock')
+const want = existsSync(lockPath)
+  ? readFileSync(lockPath, 'utf8').match(/name = "wasm-bindgen"\nversion = "([^"]+)"/)?.[1]
+  : undefined
+
 let have = ''
 try {
   have = execFileSync('wasm-bindgen', ['--version'], { encoding: 'utf8' }).trim().split(' ')[1]
 } catch {
-  throw new Error(`wasm-bindgen is not installed: cargo install wasm-bindgen-cli --version ${want} --locked`)
+  if (hasFallback) {
+    console.log('wasm-bindgen not installed; using existing preview module in src/preview/')
+    process.exit(0)
+  }
+  throw new Error(`wasm-bindgen is not installed: cargo install wasm-bindgen-cli --version ${want ?? '<from Cargo.lock>'} --locked`)
 }
 if (want && have !== want) throw new Error(`wasm-bindgen ${have} does not match Cargo.lock (${want}): cargo install wasm-bindgen-cli --version ${want} --locked`)
 
