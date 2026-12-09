@@ -1,7 +1,7 @@
 <script>
   // The Updates page card: which version you have, the newest one, and Check now.
   import { app, getAt } from './state.svelte.js';
-  import { upd, checkNow, install, openLink, ago } from './update.svelte.js';
+  import { upd, checkNow, install, openLink, ago, skipPatches } from './update.svelte.js';
 
   const st = $derived(upd.st);
   const on = $derived(getAt(app.snap.doc, ['updates', 'check']) !== false);
@@ -38,6 +38,15 @@
         <button class="btn primary" onclick={install}>Update to {m.version}</button>
       {/if}
       {#if m}<button class="btn" onclick={() => openLink(m.release_url)}>Release notes</button>{/if}
+    </div>
+  {/if}
+  {#if st && !st.placeholder}
+    <div class="upd-small">
+      <div class="upd-text">
+        <b id="upd-small-label">Tell me about small updates</b>
+        <span>Small updates (like 0.10.0 → 0.10.1) only fix things. Bigger ones and urgent fixes are always shown.</span>
+      </div>
+      <button class="switch" role="switch" aria-labelledby="upd-small-label" aria-checked={String(!st.skip_patches)} onclick={() => skipPatches(!st.skip_patches)}></button>
     </div>
   {/if}
   {#if upd.fromToast && upd.phase !== 'idle'}

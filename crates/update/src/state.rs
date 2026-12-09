@@ -34,6 +34,9 @@ pub struct UpdateState {
     pub notified: Option<String>,
     /// Last error, for "Check now" in Settings.
     pub last_error: Option<String>,
+    /// "Skip small updates": don't announce one that only changes the last number (0.10.0 ->
+    /// 0.10.1). Minor and major updates, and urgent ones (`min_supported`), still show.
+    pub skip_patches: bool,
 }
 
 /// A cached manifest this version can't read becomes None instead of breaking the whole file.
@@ -196,7 +199,29 @@ pub fn offer(s: &UpdateState, current: &str, now: u64) -> bool {
     if !is_newer(&m.version, current) || s.skipped.as_deref() == Some(m.version.as_str()) {
         return false;
     }
+    if s.skip_patches && is_patch_only(&m.version, current) && !urgent(s, current) {
+        return false;
+    }
     urgent(s, current) || s.remind_after.map_or(true, |r| now >= r || r > now + LATER_SECS + 3600)
+}
+
+/// `newer` differs from `current` only in the last number (same major and minor).
+pub fn is_patch_only(newer: &str, current: &str) -> bool {
+    let mm = |v: &str| v.trim_start_matches('v').split('.').take(2).map(str::to_string).collect::<Vec<_>>();
+    let (a, b) = (mm(newer), mm(current));
+    a.len() == 2 && a == b
+}
+
+#[cfg(test)]
+mod patch_tests {
+    use super::*;
+
+    #[test]
+    fn small_updates_can_be_skipped() {
+        assert!(is_patch_only("0.10.1", "0.10.0"));
+        assert!(!is_patch_only("0.11.0", "0.10.0"));
+        assert!(!is_patch_only("1.10.1", "0.10.0"));
+    }
 }
 
 /// Show a Windows notification? Like [`offer`], once per version.

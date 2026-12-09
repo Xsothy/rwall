@@ -10,7 +10,7 @@
 //! checked against the signed size and sha256 before it runs.
 
 mod state;
-pub use state::{due, offer, should_notify, urgent, UpdateState, LATER_SECS};
+pub use state::{due, is_patch_only, offer, should_notify, urgent, UpdateState, LATER_SECS};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

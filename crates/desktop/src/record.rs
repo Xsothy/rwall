@@ -58,6 +58,9 @@ pub fn run(cfg_path: &Path, args: &[String]) -> Result<PathBuf, String> {
     fx.wind = num("--wind", fx.wind);
     fx.trees = num("--trees", fx.trees);
     fx.water = num("--water", fx.water);
+    if let Some(g) = arg(args, "--gusts") {
+        fx.wind_gusts = !matches!(g, "off" | "false" | "0");
+    }
     if let Some(p) = arg(args, "--particles") {
         fx.particles = p.into();
     }
@@ -80,7 +83,7 @@ pub fn run(cfg_path: &Path, args: &[String]) -> Result<PathBuf, String> {
     let mask_img = match &im.mask {
         Some(p) => {
             let m = crate::video::open_any(p).map_err(|e| format!("{}: {e}", p.display()))?;
-            Some(m.resize_to_fill(img.width(), img.height(), image::imageops::FilterType::Triangle).to_rgba8())
+            Some(m.resize_to_fill(img.width(), img.height(), image::imageops::FilterType::Nearest).to_rgba8())
         }
         None => None, // no mask: water and trees stay still
     };
@@ -88,6 +91,17 @@ pub fn run(cfg_path: &Path, args: &[String]) -> Result<PathBuf, String> {
     let mut leaves = mask_img.as_ref().and_then(|m| sway::Sway::build(&img, m, fx.pixel_rows));
     if let Some(s) = &leaves {
         eprintln!("leaves: {}", s.summary());
+    }
+    // --check-mask [overlay.png]: audit the mask against the Day picture and stop
+    if args.iter().any(|a| a == "--check-mask") {
+        let m = mask_img.as_ref().ok_or("no [images] mask in wallpaper.toml")?;
+        let rep = motion::check_mask(&img, m);
+        eprintln!("{}", rep.summary());
+        if let Some(p) = arg(args, "--check-mask").filter(|a| !a.starts_with("--")) {
+            rep.overlay(&img, m).save(p).map_err(|e| format!("{p}: {e}"))?;
+            return Ok(PathBuf::from(p));
+        }
+        return Ok(im.mask.clone().unwrap_or_default());
     }
     // --clumps cut.png: save how the mask's leaves were cut (one colour per clump) and stop
     if let Some(p) = arg(args, "--clumps") {

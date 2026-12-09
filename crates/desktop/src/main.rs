@@ -153,9 +153,13 @@ struct App {
     /// when this instance started, and whether it is shutting down on purpose
     started: Instant,
     closing: bool,
+    restarting: bool,
     /// a newer version is offered (update.rs): the dot on the weather widget, re-read each minute
     update_dot: bool,
     update_next: Instant,
+    startup_lock: Option<desktop::StartupLock>,
+    render_failures: u32,
+    reattach_failures: u32,
 }
 
 fn log(msg: &str) {
@@ -242,10 +246,10 @@ impl App {
     }
 
     /// Frames per second: `fps`, or with `[performance] smart_fps` 20 for slow looks and the
-    /// full rate only where it shows (falling rain and snow, lightning).
+    /// full rate only where it shows (falling rain and snow, lightning, strong wind).
     fn frame_rate(&self) -> u32 {
         let e = &self.settings.effects;
-        let fast = matches!(e.particle_kind(), 1 | 2) || e.lightning > 0.0;
+        let fast = matches!(e.particle_kind(), 1 | 2) || e.lightning > 0.0 || (e.wind_gusts && e.wind.abs() >= 0.8);
         if self.settings.performance.smart_fps && !fast {
             self.settings.fps.min(20)
         } else {
@@ -546,7 +550,13 @@ impl App {
         // ponds and trees move only where the scene's mask ([images] mask) says, cropped like
         // the pictures so it lines up; without a mask nothing moves
         let mask = self.loaded_mask.as_deref().and_then(|p| {
-            let m = load_image(p, max)?.resize_to_fill(bw, bh, image::imageops::FilterType::Triangle);
+            let m = match video::open_any(p) {
+                Ok(img) => img.resize_to_fill(bw, bh, image::imageops::FilterType::Nearest),
+                Err(e) => {
+                    log(&format!("image {}: {e}", p.display()));
+                    return None;
+                }
+            };
             log(&format!("motion mask: {}", p.display()));
             Some(m.to_rgba8())
         });
@@ -1061,44 +1071,68 @@ impl ApplicationHandler for App {
         if self.gpu.is_some() {
             return;
         }
-        let mut windows = Vec::new();
-        for mon in el.available_monitors() {
-            let PhysicalPosition { x, y } = mon.position();
-            let PhysicalSize { width, height } = mon.size();
-            let attrs = Window::default_attributes()
-                .with_title(desktop::TITLE)
-                .with_decorations(false)
-                .with_visible(false)
-                .with_skip_taskbar(true)
-                .with_position(PhysicalPosition::new(x, y))
-                .with_inner_size(PhysicalSize::new(width, height));
-            let window = match el.create_window(attrs) {
-                Ok(w) => Arc::new(w),
-                Err(e) => { log(&format!("create window: {e}")); continue; }
-            };
-            let mut hwnd = 0isize;
-            if let Ok(RawWindowHandle::Win32(h)) = window.window_handle().map(|h| h.as_raw()) {
-                hwnd = h.hwnd.get();
-                if let Err(e) = desktop::attach(hwnd as _, x, y, width as i32, height as i32) {
-                    log(&format!("attach to desktop failed: {e}"));
+        let mut err = String::new();
+        for attempt in 1..=3 {
+            self.monitors.clear();
+            let mut windows = Vec::new();
+            for mon in el.available_monitors() {
+                let PhysicalPosition { x, y } = mon.position();
+                let PhysicalSize { width, height } = mon.size();
+                let attrs = Window::default_attributes()
+                    .with_title(desktop::TITLE)
+                    .with_decorations(false)
+                    .with_visible(false)
+                    .with_skip_taskbar(true)
+                    .with_position(PhysicalPosition::new(x, y))
+                    .with_inner_size(PhysicalSize::new(width, height));
+                let window = match el.create_window(attrs) {
+                    Ok(w) => Arc::new(w),
+                    Err(e) => { log(&format!("create window: {e}")); continue; }
+                };
+                let mut hwnd = 0isize;
+                if let Ok(RawWindowHandle::Win32(h)) = window.window_handle().map(|h| h.as_raw()) {
+                    hwnd = h.hwnd.get();
+                    if let Err(e) = desktop::attach(hwnd as _, x, y, width as i32, height as i32) {
+                        log(&format!("attach to desktop failed: {e}"));
+                    }
+                }
+                self.monitors.push(Monitor { x, y, w: width, h: height, dpi: mon.scale_factor() as f32, hwnd });
+                windows.push(window);
+            }
+            if windows.is_empty() {
+                err = "no monitors found".into();
+            } else {
+                let instance = dx12_instance();
+                let targets: Result<Vec<_>, String> = windows
+                    .iter()
+                    .map(|w| {
+                        let size = w.inner_size();
+                        let surface = instance.create_surface(w.clone()).map_err(|e| e.to_string())?;
+                        Ok((w.clone(), surface, (size.width, size.height)))
+                    })
+                    .collect();
+                match targets.and_then(|t| pollster::block_on(gpu::Gpu::from_surfaces(instance, t))) {
+                    Ok(g) => {
+                        self.gpu = Some(g);
+                        break;
+                    }
+                    Err(e) => err = e,
                 }
             }
-            self.monitors.push(Monitor { x, y, w: width, h: height, dpi: mon.scale_factor() as f32, hwnd });
-            windows.push(window);
+            self.monitors.clear();
+            drop(windows);
+            if attempt < 3 {
+                log(&format!("startup attempt {attempt}/3 failed ({err}); retrying"));
+                std::thread::sleep(Duration::from_millis(1500));
+            }
         }
-        let instance = dx12_instance();
-        let targets: Result<Vec<_>, String> = windows
-            .into_iter()
-            .map(|w| {
-                let size = w.inner_size();
-                let surface = instance.create_surface(w.clone()).map_err(|e| e.to_string())?;
-                Ok((w, surface, (size.width, size.height)))
-            })
-            .collect();
-        match targets.and_then(|t| pollster::block_on(gpu::Gpu::from_surfaces(instance, t))) {
-            Ok(g) => self.gpu = Some(g),
-            Err(e) => { log(&format!("GPU init failed: {e}")); el.exit(); return; }
+        if self.gpu.is_none() {
+            log(&format!("GPU init failed: {err}"));
+            self.startup_lock = None;
+            el.exit();
+            return;
         }
+        log(&format!("started on {} monitor(s)", self.monitors.len()));
         self.gpu.as_mut().unwrap().set_scale(self.settings.render_scale);
         self.loaded_images = None;
         self.sync_images();
@@ -1109,6 +1143,7 @@ impl ApplicationHandler for App {
             self.set_lapse(self.cfg_lapse);
         }
         self.widget_dirty = true;
+        self.startup_lock = None;
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
@@ -1118,14 +1153,8 @@ impl ApplicationHandler for App {
                 el.exit();
             }
             // Explorer restarted (or crashed) and took our windows with it: start over cleanly.
-            // Not during the first seconds, so a broken desktop can't cause a restart loop.
-            WindowEvent::Destroyed if !self.closing && self.started.elapsed() > Duration::from_secs(30) => {
-                self.closing = true;
-                log("desktop was reset (Explorer restarted?): starting again");
-                if let Ok(exe) = std::env::current_exe() {
-                    let _ = std::process::Command::new(exe).args(std::env::args().skip(1)).spawn();
-                }
-                el.exit();
+            WindowEvent::Destroyed if !self.closing => {
+                self.restart_self(el, "desktop was reset (Explorer restarted?)");
             }
             WindowEvent::Resized(s) => {
                 if let Some(g) = self.gpu.as_mut() {
@@ -1147,14 +1176,44 @@ impl ApplicationHandler for App {
                 self.reload_config();
             }
             self.poll_weather();
+            if self.monitors.iter().any(|m| m.hwnd != 0 && !desktop::is_window(m.hwnd as _)) {
+                self.restart_self(el, "wallpaper window was destroyed");
+                return;
+            }
+            let mut cur_geom: Vec<(i32, i32, u32, u32)> = el
+                .available_monitors()
+                .map(|m| {
+                    let PhysicalPosition { x, y } = m.position();
+                    let PhysicalSize { width, height } = m.size();
+                    (x, y, width, height)
+                })
+                .collect();
+            let mut cur_have: Vec<(i32, i32, u32, u32)> = self.monitors.iter().map(|m| (m.x, m.y, m.w, m.h)).collect();
+            cur_geom.sort_unstable();
+            cur_have.sort_unstable();
+            if !cur_geom.is_empty() && cur_geom != cur_have {
+                self.restart_self(el, "monitors changed");
+                return;
+            }
             // Explorer may rebuild the desktop layer after sign-in or a restart: attach again
+            let mut attach_issue = false;
             for m in &self.monitors {
                 if m.hwnd != 0 && desktop::desktop_ready() && !desktop::still_attached(m.hwnd as _) {
+                    attach_issue = true;
                     match desktop::attach(m.hwnd as _, m.x, m.y, m.w as i32, m.h as i32) {
                         Ok(()) => log("desktop layer changed: re-attached the wallpaper"),
                         Err(e) => log(&format!("re-attach failed: {e}")),
                     }
                 }
+            }
+            if attach_issue {
+                self.reattach_failures += 1;
+                if self.reattach_failures >= 5 {
+                    self.restart_self(el, "desktop re-attach stuck");
+                    return;
+                }
+            } else {
+                self.reattach_failures = 0;
             }
             // a simulated clear sky flips between day and night presets as the time passes
             if self.sim != 0 && self.is_day_shown() != self.sim_day {
@@ -1225,6 +1284,7 @@ impl ApplicationHandler for App {
             self.tick_plugins(now);
             let (rise, set) = self.sun();
             let (w, g) = grade::light(self.shown_time, rise, set, (self.settings.images.dawn_minutes, self.settings.images.dusk_minutes), &self.settings.light, self.eff_weather.as_ref(), self.own_light, self.sky_in_pictures());
+            let mut render_ok = true;
             if let Some(gpu) = self.gpu.as_mut() {
                 for (slot, v) in &self.videos {
                     while let Some(n) = v.note() {
@@ -1255,7 +1315,16 @@ impl ApplicationHandler for App {
                     .flash(flash)
                     .fast_sampling(self.settings.performance.fast_sampling)
                     .horizon(self.settings.images.horizon.map_or(self.sky_horizon, |h| [h; 4]));
-                gpu.render(u, &self.covered);
+                render_ok = gpu.render(u, &self.covered);
+            }
+            if render_ok {
+                self.render_failures = 0;
+            } else {
+                self.render_failures += 1;
+                if self.render_failures >= 60 {
+                    self.restart_self(el, "GPU surface lost");
+                    return;
+                }
             }
             let fps = self.frame_rate();
             if fps != self.logged_fps {
@@ -1270,7 +1339,42 @@ impl ApplicationHandler for App {
 
     fn exiting(&mut self, _: &ActiveEventLoop) {
         self.gpu = None;
-        desktop::restore_wallpaper();
+        self.startup_lock = None;
+        if !self.restarting && !desktop::is_running() {
+            desktop::restore_wallpaper();
+        }
+    }
+}
+
+impl App {
+    /// Spawn a fresh instance and exit, capped at 3 rapid retries to prevent a crash loop.
+    fn restart_self(&mut self, el: &ActiveEventLoop, reason: &str) {
+        if self.closing {
+            return;
+        }
+        self.closing = true;
+        let prev = if self.started.elapsed() > Duration::from_secs(30) {
+            0
+        } else {
+            std::env::var("RWALL_AUTO_RESTARTS").ok().and_then(|s| s.parse::<u32>().ok()).unwrap_or(0)
+        };
+        if prev >= 3 {
+            log(&format!("{reason}: too many rapid restarts ({prev}), stopping"));
+            self.startup_lock = None;
+            el.exit();
+            return;
+        }
+        let next = prev + 1;
+        log(&format!("{reason}: restarting (attempt {next})"));
+        self.restarting = true;
+        self.startup_lock = None;
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = std::process::Command::new(exe)
+                .args(std::env::args().skip(1))
+                .env("RWALL_AUTO_RESTARTS", next.to_string())
+                .spawn();
+        }
+        el.exit();
     }
 }
 
@@ -1336,7 +1440,7 @@ fn main() {
         return;
     }
     // --record out.mp4 [...]: render the scene to a video (record.rs); --config picks the file
-    if args.iter().any(|a| a == "--record" || a == "--clumps") {
+    if args.iter().any(|a| a == "--record" || a == "--clumps" || a == "--check-mask") {
         let cfg = args.iter().position(|a| a == "--config").and_then(|i| args.get(i + 1)).map(PathBuf::from).unwrap_or_else(|| {
             std::env::current_exe().map(|p| p.with_file_name("wallpaper.toml")).unwrap_or("wallpaper.toml".into())
         });
@@ -1368,9 +1472,22 @@ fn main() {
         }
         return;
     }
-    // Only one instance: starting again replaces the running one.
-    desktop::quit_running();
-    std::thread::sleep(Duration::from_millis(300));
+    // Only one instance: serialize overlapping launches and wait for any old instance to exit.
+    let startup_lock = desktop::acquire_startup_lock(10_000);
+    if desktop::is_running() {
+        desktop::quit_running();
+        let quit_wait = Instant::now();
+        let mut last_post = quit_wait;
+        while desktop::is_running() && quit_wait.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(100));
+            if last_post.elapsed() >= Duration::from_millis(500) {
+                desktop::quit_running();
+                last_post = Instant::now();
+            }
+        }
+        // let the previous instance finish DX12 teardown and restore_wallpaper()
+        std::thread::sleep(Duration::from_millis(300));
+    }
     // Started with Windows, we can be early: wait until Explorer's desktop exists, or the
     // wallpaper would attach to nothing and stay invisible.
     let wait = Instant::now();
@@ -1447,8 +1564,12 @@ fn main() {
         next_input: now,
         started: now,
         closing: false,
+        restarting: false,
         update_dot: false,
         update_next: now,
+        startup_lock,
+        render_failures: 0,
+        reattach_failures: 0,
         covered: Vec::new(),
         logged_fps: 0,
     };

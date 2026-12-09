@@ -27,6 +27,7 @@ function effectsGroups(base) {
       R(['effects', 'size'], 'Size', 0.2, 5, 0.05, num(base, 'size', 1), { unit: '×', adv: true }),
       R(['effects', 'fall_speed'], 'Fall speed', -2, 4, 0.05, num(base, 'fall_speed', 1), { unit: '×', adv: true, help: 'Below 0 they rise.' }),
       R(['effects', 'wind'], 'Wind', -2, 2, 0.05, num(base, 'wind', 0.2), { adv: true, help: 'Sideways drift. Live weather sets this from the real wind.' }),
+      { type: 'switch', path: ['effects', 'wind_gusts'], label: 'Wind gusts', def: true, adv: true, help: 'Curling breeze ribbons sweeping across strong wind.' },
       { type: 'color', path: ['effects', 'color'], label: 'Colour', def: str(base, 'color', '#ffffff'), adv: true },
     ]},
     { title: 'Colour', items: [
@@ -85,7 +86,7 @@ export function pages(snap, ui) {
         { custom: 'homelinks' },
         { title: 'Quick settings', items: [
           { type: 'scene', label: 'Scene', help: 'Which set of pictures is on the desktop. Make and edit scenes in Pictures.', id: 'quick-scene' },
-          { type: 'select', path: ['weather', 'simulate'], label: 'Weather shown', opts: ['live', 'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow'], labels: ['Live (the real weather)', 'Clear', 'Cloudy', 'Rain', 'Storm', 'Fog', 'Snow'], def: 'live', help: 'Try a weather look on the desktop. Live follows the real weather.' },
+          { type: 'select', path: ['weather', 'simulate'], label: 'Weather shown', opts: ['live', 'clear', 'rain', 'storm', 'snow'], labels: ['Live (the real weather)', 'Clear', 'Rain', 'Storm', 'Snow'], def: 'live', help: 'Try a weather look on the desktop. Live follows the real weather.' },
           I(['fps'], 'Frame rate', 5, 60, 30, { unit: 'fps', help: 'Lower saves GPU and battery. More savings in About → Performance.', id: 'quick-fps' }),
         ]},
         { title: 'Startup', items: [{ type: 'startup', label: 'Start with Windows', help: 'The wallpaper starts by itself when you sign in.', id: 'startup' }] },

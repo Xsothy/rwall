@@ -51,6 +51,10 @@ export const notUploaded = ([file]: [string, Entry]): [string, Entry] => [file, 
 
 /** Every downloadable file -> where it lives. */
 const table: Record<string, Entry> = Object.fromEntries([
+  installer('0.10.1'),
+  updater('0.10.1'),
+  installer('0.10.0'),
+  updater('0.10.0'),
   installer('0.9.4'),
   updater('0.9.4'),
   installer('0.9.3'),
@@ -69,15 +73,14 @@ const table: Record<string, Entry> = Object.fromEntries([
   installer('0.1.1'),
   addon('piano', '1.0.0'),
   themePack('retro', '1.0.0'),
-  themePack('turquoise-lake-sanctuary', '1.0.1'),
+  themePack('turquoise-lake-sanctuary', '1.0.3'),
   themePack('enchanted-forest', '1.1.2'),
   themePack('cozy-medieval-countryside-village', '1.0.1'),
-  themePack('japanese-countryside-homestead', '1.0.2'),
-  themePack('canal-market-district', '1.0.4'),
-  themePack('bubble-lagoon-city', '1.0.2'),
-  // TODO(owner): upload release/widgets/rwall-widget-clock-2.0.0.zip to rwall/widgets/, then
-  // replace this line with widgetPack('clock', '2.0.0') to turn its download link on.
+  themePack('japanese-countryside-homestead', '1.0.3'),
+  themePack('canal-market-district', '1.0.5'),
+  themePack('bubble-lagoon-city', '1.0.3'),
   widgetPack('clock', '2.0.0'),
+  widgetPack('savings', '1.3.0'),
 ])
 
 /** Every file name that has a download entry (so a check can confirm releases/themes/widgets are covered). */

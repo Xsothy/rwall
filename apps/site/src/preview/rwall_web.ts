@@ -48,7 +48,7 @@ export class Preview {
   private target = 720
   private shown = 720
   private weather = 'none'
-  private wind: number | null = null
+  private windOverride: number | null = null
   private last: number | null = null
   private time = 0
   private particles: Particle[] = []
@@ -98,7 +98,15 @@ export class Preview {
   }
 
   set_wind(wind: number): void {
-    this.wind = Number.isNaN(wind) ? null : Math.max(-2, Math.min(2, wind))
+    this.windOverride = Number.isNaN(wind) ? null : Math.max(-2, Math.min(2, wind))
+  }
+
+  wind(): number {
+    return this.windOverride ?? defaultWindFor(this.weather)
+  }
+
+  set_wind_gusts(_enabled: boolean): void {
+    // Wind gusts are rendered by the Rust/wgpu engine when built with wasm-bindgen.
   }
 
   set_config(_text: string): void {
@@ -153,7 +161,7 @@ export class Preview {
 
   private drawWeatherOverlay(dt: number, w: number, h: number): void {
     const ctx = this.ctx
-    const activeWind = this.wind ?? defaultWindFor(this.weather)
+    const activeWind = this.wind()
 
     if (this.weather === 'cloudy') {
       ctx.fillStyle = 'rgba(28, 38, 52, 0.22)'
@@ -246,7 +254,7 @@ export class Preview {
   }
 
   status(): string {
-    const activeWind = this.wind ?? defaultWindFor(this.weather)
+    const activeWind = this.wind()
     const hh = String(Math.floor(this.shown / 60)).padStart(2, '0')
     const mm = String(Math.floor(this.shown % 60)).padStart(2, '0')
     return `${hh}:${mm} · weather ${this.weather} · wind ${activeWind.toFixed(2)}`

@@ -77,7 +77,7 @@ export function ThemeCard({ theme: t }: { theme: Theme }) {
           />
         )}
         {slot === 'mask' ? (
-          <span className="mask-legend">Red water · cyan waterfalls · green trees · blue bushes · black still</span>
+          <span className="mask-legend">Red water · magenta wave lines · cyan waterfalls · green trees · blue bushes · black still</span>
         ) : null}
         {t.hasMask ? (
           <span className="theme-live-tag" title="The pack has a mask: water and trees move">

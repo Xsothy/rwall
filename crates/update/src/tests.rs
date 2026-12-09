@@ -236,6 +236,17 @@ fn due_rules() {
 }
 
 #[test]
+fn small_updates_are_quiet_when_skipped() {
+    let mut s = state_with("0.9.1");
+    s.skip_patches = true;
+    assert!(!offer(&s, "0.9.0", NOW), "0.9.0 -> 0.9.1 is small");
+    assert!(!should_notify(&s, "0.9.0", NOW));
+    assert!(offer(&s, "0.8.0", NOW), "0.8.0 -> 0.9.1 is not");
+    s.skip_patches = false;
+    assert!(offer(&s, "0.9.0", NOW), "switched back on");
+}
+
+#[test]
 fn offer_and_notify_rules() {
     let s = state_with("0.9.0");
     assert!(offer(&s, "0.8.0", NOW));

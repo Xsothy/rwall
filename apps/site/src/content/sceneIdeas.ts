@@ -3,6 +3,8 @@
 // first pick); `done` = already a theme on this site. The Day prompt is the list's own; Dawn, Dusk,
 // Night and the mask prompt are built in lib/scenePrompts.ts from the same wording rwall Settings uses.
 
+import type { PromptConfig } from '../lib/scenePrompts'
+
 export type SceneIdea = {
   n: number
   title: string
@@ -14,6 +16,8 @@ export type SceneIdea = {
   scene: string
   /** the full Day prompt for an AI image generator */
   day: string
+  /** optional prompt variable overrides (style, perspective, sky, include, exclude) */
+  prompt?: Partial<PromptConfig>
 }
 
 export type SceneGroup = { name: string; scenes: SceneIdea[] }

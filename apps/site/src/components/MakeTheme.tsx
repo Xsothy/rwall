@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { sceneGroups, type SceneIdea } from '../content/sceneIdeas'
-import { MASK_PROMPT, timePrompt } from '../lib/scenePrompts'
+import { MASK_PROMPT, dayPrompt, timePrompt, type PromptConfig } from '../lib/scenePrompts'
 import { Heading } from './Heading'
+import { PromptWizard } from './PromptWizard'
 
 const PICKS = 'picks'
 const total = sceneGroups.reduce((n, g) => n + g.scenes.length, 0)
 
 function promptsFor(s: SceneIdea): [string, string][] {
   return [
-    ['Day', s.day],
+    ['Day', dayPrompt(s.scene)],
     ['Dawn', timePrompt(s.scene, 'dawn')],
     ['Dusk', timePrompt(s.scene, 'dusk')],
     ['Night', timePrompt(s.scene, 'night')],
@@ -24,10 +25,11 @@ const MAKE_FLOW = [
   { num: '05', title: 'Send on Telegram', sub: 'Reviewed & listed', icon: 'M21 4 3 11l6 2 2 6 3-4 5 4 2-15zM9 13l9-6' },
 ] as const
 
-/** "Make a theme": compact 5-step icon pipeline + scene idea prompt copier + Telegram submit. */
+/** "Make a theme": compact 5-step icon pipeline + Prompt Wizard + scene idea prompt copier + Telegram submit. */
 export function MakeTheme({ telegram }: { telegram: { handle: string; url: string } }) {
   const [tab, setTab] = useState(PICKS)
   const [copied, setCopied] = useState('')
+  const [wizardInitial, setWizardInitial] = useState<Partial<PromptConfig> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
 
@@ -43,15 +45,24 @@ export function MakeTheme({ telegram }: { telegram: { handle: string; url: strin
   }
 
   const tabs = [{ id: PICKS, label: '★ Top picks' }, ...sceneGroups.map((g, i) => ({ id: `g${i}`, label: g.name }))]
-  const list = sceneGroups.flatMap((g, i) => g.scenes.filter((s) => (tab === PICKS ? s.rec : tab === `g${i}`)))
+  const list = sceneGroups.flatMap((g, i) =>
+    g.scenes
+      .filter((s) => (tab === PICKS ? s.rec : tab === `g${i}`))
+      .map((s) => ({ ...s, category: g.name })),
+  )
 
   return (
     <section id="make" className="card make-theme reveal" aria-labelledby="make-h">
-      <div className="make-head">
-        <p className="eyebrow">Community themes</p>
-        <Heading level={2} id="make-h" target="make" label="Make a theme">
-          Generate a theme with AI in 5 steps.
-        </Heading>
+      <div className="make-head roadmap-card-head">
+        <div>
+          <p className="eyebrow">Community themes</p>
+          <Heading level={2} id="make-h" target="make" label="Make a theme">
+            Generate a theme with AI in 5 steps.
+          </Heading>
+        </div>
+        <button type="button" className="btn small primary" onClick={() => setWizardInitial({})}>
+          Open Prompt Wizard…
+        </button>
       </div>
 
       <ol className="make-flow" aria-label="Steps to make and submit a theme">
@@ -119,10 +130,29 @@ export function MakeTheme({ telegram }: { telegram: { handle: string; url: strin
                   </button>
                 )
               })}
+              <button
+                type="button"
+                className="btn small"
+                onClick={() =>
+                  setWizardInitial({
+                    scene: s.scene,
+                    category: s.category,
+                    ...(s.prompt ?? {}),
+                  })
+                }
+              >
+                Customize…
+              </button>
             </div>
           </li>
         ))}
       </ul>
+
+      <PromptWizard
+        open={wizardInitial !== null}
+        initial={wizardInitial ?? undefined}
+        onClose={() => setWizardInitial(null)}
+      />
 
       <div className="make-send">
         <p className="mono-num">4 pictures + optional mask + scene # → {telegram.handle}</p>

@@ -19,6 +19,7 @@ export const Route = createFileRoute('/themes_/$id/try')({
       t
         ? `${t.name}, live in your browser: pick a time of day and the weather. RWall's own engine runs on your computer.`
         : 'Try an RWall theme live in your browser.',
+      t?.thumbs.day,
     )
   },
   component: TryTheme,

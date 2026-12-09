@@ -22,6 +22,7 @@ import { writeZip } from './lib/zip.mjs'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const HOME = os.homedir()
 const home = (...p) => path.join(HOME, ...p)
+const repo = (...p) => path.resolve(ROOT, '../..', ...p)
 
 const SLOTS = ['dawn', 'day', 'dusk', 'night']
 const THUMB_WIDTH = 960
@@ -30,10 +31,6 @@ const THUMB_QUALITY = 72
 const LIVE_WIDTH = 1920
 const LIVE_QUALITY = 82
 const AUTHOR = 'RWall' // TODO(owner): real author name for the packs, if wanted
-
-// Enchanted forest: the owner still has to pick the plain pictures or the
-// Picsart AI-enhanced ones. One-line switch: '' (plain) or '-Picsart-AiImageEnhancer'.
-const ENCHANTED_FOREST_VARIANT = ''
 
 /** @type {{id:string,name:string,version:string,pending?:string,sources:Record<string,string>}[]} */
 const THEMES = [
@@ -45,18 +42,18 @@ const THEMES = [
     name: 'Retro',
     version: '1.0.0',
     sources: {
-      day: home('Documents', 'Workspace', 'Tools', 'wallpaper', 'default-pictures', 'retro-day.jpg'),
-      dawn: home('Documents', 'Workspace', 'Tools', 'wallpaper', 'default-pictures', 'retro-dawn.jpg'),
-      dusk: home('Documents', 'Workspace', 'Tools', 'wallpaper', 'default-pictures', 'retro-dusk.jpg'),
-      night: home('Documents', 'Workspace', 'Tools', 'wallpaper', 'default-pictures', 'retro-night.jpg'),
-      mask: home('Documents', 'Workspace', 'Tools', 'wallpaper', 'default-pictures', 'retro-mask.png'),
+      day: repo('crates', 'desktop', 'default-pictures', 'retro-day.jpg'),
+      dawn: repo('crates', 'desktop', 'default-pictures', 'retro-dawn.jpg'),
+      dusk: repo('crates', 'desktop', 'default-pictures', 'retro-dusk.jpg'),
+      night: repo('crates', 'desktop', 'default-pictures', 'retro-night.jpg'),
+      mask: repo('crates', 'desktop', 'default-pictures', 'retro-mask.png'),
     },
   },
   {
     // only these five files from that folder, nothing else
     id: 'turquoise-lake-sanctuary',
     name: 'Turquoise lake sanctuary',
-    version: '1.0.1', // 1.0.1: magenta lapping lines (mask-lines), needs RWall 0.9.2
+    version: '1.0.3', // 1.0.3: clean roof/tree magenta lines; 1.0.2: remove red from temple doorways & left pavilion; 1.0.1: magenta lapping lines
     sources: {
       day: home('Pictures', 'turquoise lake sanctuary', 'day-v2.png'),
       dawn: home('Pictures', 'turquoise lake sanctuary', 'dawn-v2.png'),
@@ -70,10 +67,9 @@ const THEMES = [
     name: 'Enchanted forest',
     // 1.1.0: adds the mask (1672x941, the same size as the pictures)
     version: '1.1.2', // 1.1.2: new aligned mask (mask-v1-lines); 1.1.1: magenta lapping lines, needs RWall 0.9.2
-    pending: 'Owner still has to choose the plain pictures or the AI-enhanced (Picsart) ones.',
     sources: {
       ...Object.fromEntries(
-        SLOTS.map((s) => [s, home('Pictures', 'enchanted-forest', `enchanted-forest-${s}${ENCHANTED_FOREST_VARIANT}.png`)]),
+        SLOTS.map((s) => [s, home('Pictures', 'enchanted-forest', `enchanted-forest-${s}.png`)]),
       ),
       mask: home('Pictures', 'enchanted-forest', 'mask-v1-lines.png'),
     },
@@ -94,7 +90,7 @@ const THEMES = [
     id: 'japanese-countryside-homestead',
     name: 'Japanese countryside homestead',
     // 1.0.1: new day picture (adds the waterfall, koi, lily pads and lantern)
-    version: '1.0.2', // 1.0.2: magenta lapping lines (mask-lines), needs RWall 0.9.2
+    version: '1.0.3', // 1.0.3: clean red from windows/sheds & stray speck, fix left rice paddy cyan; 1.0.2: magenta lapping lines (mask-lines), needs RWall 0.9.2
     sources: {
       ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Japanese-countryside-homestead', `${s}.png`)])),
       mask: home('Pictures', 'Japanese-countryside-homestead', 'mask-lines.png'),
@@ -110,7 +106,7 @@ const THEMES = [
     // 1.0.3: no green (tree sway only suits big trees, these are small pot plants).
     id: 'canal-market-district',
     name: 'Canal market district',
-    version: '1.0.4', // 1.0.4: magenta lapping lines (mask-lines), needs RWall 0.9.2
+    version: '1.0.5', // 1.0.5: thin magenta shoreline strokes; 1.0.4: magenta lapping lines (mask-lines), needs RWall 0.9.2
     sources: {
       ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Canal market district', `${s}.png`)])),
       mask: home('Pictures', 'Canal market district', 'mask-lines.png'),
@@ -123,7 +119,7 @@ const THEMES = [
     // 1.0.1: same pictures; 1.0.0's download address got a cached 404 at Cloudflare (4 h).
     id: 'bubble-lagoon-city',
     name: 'Bubble lagoon city',
-    version: '1.0.2', // 1.0.2: magenta lapping lines (mask-lines), needs RWall 0.9.2
+    version: '1.0.3', // 1.0.3: thin magenta shoreline strokes; 1.0.2: magenta lapping lines (mask-lines), needs RWall 0.9.2
     sources: {
       ...Object.fromEntries(SLOTS.map((s) => [s, home('Pictures', 'Bubble lagoon city', `${s}.png`)])),
       mask: home('Pictures', 'Bubble lagoon city', 'mask-lines.png'),
@@ -164,13 +160,17 @@ function probeSize(file) {
   return { width: w, height: h }
 }
 
-function makeThumb(src, dst) {
+function encodeWebp(src, dst, targetWidth, { lossless = false, quality = THUMB_QUALITY } = {}) {
+  const codec = lossless
+    ? ['-c:v', 'libwebp', '-lossless', '1', '-compression_level', '6']
+    : ['-c:v', 'libwebp', '-quality', String(quality)]
+  const flags = lossless ? 'neighbor' : 'lanczos'
   run(FFMPEG, [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-i', src,
-    '-vf', `scale=${THUMB_WIDTH}:-2:flags=lanczos`,
+    '-vf', `scale=${targetWidth}:-2:flags=${flags}`,
     '-frames:v', '1',
-    '-c:v', 'libwebp', '-quality', String(THUMB_QUALITY),
+    ...codec,
     '-map_metadata', '-1', '-fflags', '+bitexact',
     dst,
   ])
@@ -215,7 +215,7 @@ const relRoot = (p) => path.relative(ROOT, p).split(path.sep).join('/')
 const mb = (n) => (n / 1048576).toFixed(2) + ' MB'
 
 // `npm run themes -- --live` only writes the try pages' pictures:
-//   public/themes/<id>/live/<slot>.webp   up to 1920 px wide (never upscaled; the mask at higher quality)
+//   public/themes/<id>/live/<slot>.webp   up to 1920 px wide (never upscaled; lossless WebP for mask)
 // and leaves the previews, the packs and summary.json alone.
 if (process.argv.includes('--live')) {
   for (const t of THEMES) {
@@ -227,15 +227,7 @@ if (process.argv.includes('--live')) {
       if (!existsSync(src)) throw new Error(`${t.id}: missing ${relHome(src)}`)
       const dst = path.join(dir, `${key}.webp`)
       const { width } = probeSize(src)
-      run(FFMPEG, [
-        '-hide_banner', '-loglevel', 'error', '-y',
-        '-i', src,
-        '-vf', `scale=${Math.min(LIVE_WIDTH, width)}:-2:flags=lanczos`,
-        '-frames:v', '1',
-        '-c:v', 'libwebp', '-quality', String(key === 'mask' ? 90 : LIVE_QUALITY),
-        '-map_metadata', '-1', '-fflags', '+bitexact',
-        dst,
-      ])
+      encodeWebp(src, dst, Math.min(LIVE_WIDTH, width), { lossless: key === 'mask', quality: LIVE_QUALITY })
       const d = probeSize(dst)
       console.log(`${t.id.padEnd(36)} ${key.padEnd(6)} ${d.width}x${d.height} ${(statSync(dst).size / 1024).toFixed(0).padStart(5)} KB`)
     }
@@ -280,11 +272,17 @@ for (const t of THEMES) {
   let thumbSize = null
   for (const s of SLOTS) {
     const dst = path.join(thumbDir, `${s}.webp`)
-    makeThumb(t.sources[s], dst)
+    encodeWebp(t.sources[s], dst, THUMB_WIDTH)
     const dims = probeSize(dst)
     thumbSize ??= dims
     thumbs[s] = { path: `/themes/${t.id}/${s}.webp`, bytes: statSync(dst).size, ...dims }
     console.log(`  thumb ${s.padEnd(5)} ${dims.width}x${dims.height} ${(thumbs[s].bytes / 1024).toFixed(0).padStart(5)} KB  -> ${relRoot(dst)}`)
+  }
+  if (t.sources.mask) {
+    const maskDst = path.join(thumbDir, 'mask.webp')
+    encodeWebp(t.sources.mask, maskDst, Math.min(THUMB_WIDTH, pictures.mask.width), { lossless: true })
+    const dims = probeSize(maskDst)
+    console.log(`  thumb mask  ${dims.width}x${dims.height} ${(statSync(maskDst).size / 1024).toFixed(0).padStart(5)} KB  -> ${relRoot(maskDst)}`)
   }
 
   // pack
