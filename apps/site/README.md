@@ -222,7 +222,7 @@ The site counts a few anonymous events into Postgres, to be shown on a page late
 
 | Event | When | `target` / `detail` |
 |---|---|---|
-| `page_view` | every page shown (first load and each in-site navigation) | — (`referrer`: host of another site that linked here) |
+| `page_view` | every page shown (first load and each in-site navigation) | — (`referrer`: where the visit came from: the linking site's host, a `?ref=`/`?utm_source=` tag, or `facebook.com`/`linkedin.com`/`t.me` read from their click ids or in-app browser) |
 | `theme_view` | a theme card was at least half on screen for a second | theme id |
 | `theme_slot` | someone switched a theme preview to dawn/day/dusk/night/mask | theme id / slot |
 | `theme_try` | a theme's live preview (`/themes/<id>/try`) started drawing, once per page view | theme id |

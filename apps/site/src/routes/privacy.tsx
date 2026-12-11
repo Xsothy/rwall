@@ -34,7 +34,7 @@ const counted = [
   ['Event', 'page view, theme preview, download', 'See what people actually use'],
   ['Target', '/themes, enchanted-forest, setup.exe', 'Popular themes & pages'],
   ['Time slot', 'dawn, day, dusk or night', 'Favorite look on theme cards'],
-  ['Referrer host', 'reddit.com (domain only)', 'Where visitors find RWall'],
+  ['Source', 'reddit.com, facebook.com or t.me (site only)', 'Where visitors find RWall'],
   ['Country', '2-letter code (Cloudflare)', 'Regional usage overview'],
   ['Device type', 'phone, tablet or desktop', 'Layout & responsiveness'],
   ['Tab session', 'Random ID cleared on tab close', 'Avoid counting double-clicks'],
