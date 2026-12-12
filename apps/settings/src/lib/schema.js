@@ -269,6 +269,10 @@ export function pages(snap, ui) {
           I(['fps'], 'Frame rate', 5, 60, 30, { unit: 'fps', help: 'The biggest saving: going from 30 to 20 cuts GPU use by about 40 %. 15–20 is smooth for slow effects.' }),
           R(['render_scale'], 'Render scale', 0.25, 1, 0.05, 1, { unit: '×', adv: true, help: 'Below 1 draws fewer pixels and stretches them. Only helps on 4K screens or weak GPUs.' }),
         ]},
+        { title: 'Drawing with', items: [
+          { type: 'seg', path: ['renderer'], label: 'Draw with', opts: ['gpu', 'cpu'], labels: ['Graphics chip', 'Processor'], def: 'gpu', help: 'Use the processor when the graphics chip is weak, its driver is broken, or the wallpaper stays black. RWall restarts to switch, and uses the processor by itself if the graphics chip won’t start.' },
+          I(['cpu_fps'], 'Frame rate on the processor', 5, 30, 15, { unit: 'fps', adv: true, help: 'While drawing on the processor, the frame rate stays at or below this. 10–15 keeps it light.' }),
+        ]},
         { title: 'Savings', items: [
           { type: 'switch', path: ['pause_on_fullscreen'], label: 'Pause behind fullscreen apps', def: true, help: 'Stops drawing while a game or video is fullscreen.' },
           { type: 'switch', path: ['performance', 'pause_when_covered'], label: 'Pause when windows cover the desktop', def: false, help: 'Stops drawing a screen while a maximized window hides its whole desktop. GPU use drops to 0 % there.' },

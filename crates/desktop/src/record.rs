@@ -121,7 +121,16 @@ pub fn run(cfg_path: &Path, args: &[String]) -> Result<PathBuf, String> {
         wx.as_ref().map_or("none", |w| w.cond), fx.wind, fx.particles
     );
 
-    let mut gpu = pollster::block_on(gpu::Gpu::<()>::from_surfaces(crate::dx12_instance(), Vec::new()))?;
+    let open = |cpu| pollster::block_on(gpu::Gpu::<()>::from_surfaces(crate::dx12_instance(), Vec::new(), cpu));
+    let cpu = settings.renderer == "cpu";
+    let mut gpu = open(cpu).or_else(|e| {
+        if cpu {
+            return Err(e);
+        }
+        eprintln!("graphics chip: {e}; recording on the processor instead");
+        open(true)
+    })?;
+    eprintln!("drawing on {}", gpu.adapter_name());
     let imgs: [Option<&image::RgbaImage>; 4] = std::array::from_fn(|i| pics[i].as_ref());
     gpu.set_images(imgs, &mask);
     gpu.set_sway(leaves.as_ref().map(|s| s.map()));

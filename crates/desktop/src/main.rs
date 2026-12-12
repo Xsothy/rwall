@@ -112,6 +112,8 @@ struct App {
     lapse: f32,
     lapse_clock: f32,
     cfg_lapse: f32,
+    /// `renderer` as it was when the wallpaper started: changing it needs a restart
+    cfg_renderer: String,
     widget_drawn: Instant,
     /// weather look: index into weather::SIMS (0 = live) and the observation actually used
     sim: usize,
@@ -243,10 +245,11 @@ impl App {
     fn frame_rate(&self) -> u32 {
         let e = &self.settings.effects;
         let fast = matches!(e.particle_kind(), 1 | 2) || e.lightning > 0.0 || (e.wind_gusts && e.wind.abs() >= 0.8);
-        if self.settings.performance.smart_fps && !fast {
-            self.settings.fps.min(20)
+        let fps = if self.settings.performance.smart_fps && !fast { self.settings.fps.min(20) } else { self.settings.fps };
+        if self.gpu.as_ref().is_some_and(|g| g.on_cpu()) {
+            fps.min(self.settings.cpu_fps)
         } else {
-            self.settings.fps
+            fps
         }
     }
 
@@ -1095,6 +1098,8 @@ impl ApplicationHandler for App {
             if windows.is_empty() {
                 err = "no monitors found".into();
             } else {
+                // the last try falls back to the processor: a slow wallpaper beats none
+                let cpu = self.settings.renderer == "cpu" || attempt == 3;
                 let instance = dx12_instance();
                 let targets: Result<Vec<_>, String> = windows
                     .iter()
@@ -1104,7 +1109,7 @@ impl ApplicationHandler for App {
                         Ok((w.clone(), surface, (size.width, size.height)))
                     })
                     .collect();
-                match targets.and_then(|t| pollster::block_on(gpu::Gpu::from_surfaces(instance, t))) {
+                match targets.and_then(|t| pollster::block_on(gpu::Gpu::from_surfaces(instance, t, cpu))) {
                     Ok(g) => {
                         self.gpu = Some(g);
                         break;
@@ -1125,7 +1130,9 @@ impl ApplicationHandler for App {
             el.exit();
             return;
         }
-        log(&format!("started on {} monitor(s)", self.monitors.len()));
+        let g = self.gpu.as_ref().unwrap();
+        let on = if g.on_cpu() { "the processor" } else { "the graphics chip" };
+        log(&format!("started on {} monitor(s), drawing on {on} ({})", self.monitors.len(), g.adapter_name()));
         self.gpu.as_mut().unwrap().set_scale(self.settings.render_scale);
         self.loaded_images = None;
         self.sync_images();
@@ -1167,6 +1174,10 @@ impl ApplicationHandler for App {
             if m != self.cfg_mtime {
                 self.cfg_mtime = m;
                 self.reload_config();
+                if self.settings.renderer != self.cfg_renderer {
+                    self.restart_self(el, &format!("renderer changed to {}", self.settings.renderer));
+                    return;
+                }
             }
             self.poll_weather();
             if self.monitors.iter().any(|m| m.hwnd != 0 && !desktop::is_window(m.hwnd as _)) {
@@ -1503,6 +1514,7 @@ fn main() {
         cfg_path,
         cfg_mode: settings.images.mode.clone(),
         cfg_lapse: 0.0,
+        cfg_renderer: settings.renderer.clone(),
         lapse: 0.0,
         lapse_clock: 0.0,
         widget_drawn: now,

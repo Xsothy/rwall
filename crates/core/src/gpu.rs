@@ -80,6 +80,10 @@ fn gust_count(u: &Uniforms) -> u32 {
     }
 }
 
+/// `from_surfaces` errors when the backend offers no adapter at all.
+pub const NO_ADAPTER: &str = "no GPU adapter";
+pub const NO_CPU_ADAPTER: &str = "no software (CPU) adapter";
+
 pub const OVERLAY_WEATHER: usize = 0;
 pub const OVERLAY_PIANO: usize = 1;
 
@@ -147,8 +151,9 @@ pub struct Gpu<W = ()> {
     overlays: Vec<Option<Overlay>>,
     pub img_size: [f32; 2],
     format: wgpu::TextureFormat,
-    /// the graphics API in use (Dx12 on the desktop; BrowserWebGpu or Gl in a browser)
-    backend: wgpu::Backend,
+    /// the adapter drawing: its graphics API (Dx12 on the desktop; BrowserWebGpu or Gl in a
+    /// browser), name, and whether it is a software renderer on the CPU
+    info: wgpu::AdapterInfo,
     pub screens: Vec<Screen<W>>,
 }
 
@@ -172,17 +177,18 @@ fn uniform_entry(binding: u32, visibility: wgpu::ShaderStages) -> wgpu::BindGrou
 impl<W> Gpu<W> {
     /// `targets`: one surface per screen with its handle and size in pixels; none = render to
     /// memory only (`--record`). `instance` decides the backends (DX12 on the desktop, WebGPU or
-    /// WebGL2 in a browser).
-    pub async fn from_surfaces(instance: wgpu::Instance, targets: Vec<(W, wgpu::Surface<'static>, (u32, u32))>) -> Result<Self, String> {
+    /// WebGL2 in a browser). `cpu` asks for the backend's software renderer instead of the
+    /// graphics chip: on DX12 that is WARP (Microsoft Basic Render Driver), part of Windows.
+    pub async fn from_surfaces(instance: wgpu::Instance, targets: Vec<(W, wgpu::Surface<'static>, (u32, u32))>, cpu: bool) -> Result<Self, String> {
         let (handles, rest): (Vec<_>, Vec<_>) = targets.into_iter().map(|(w, s, size)| (w, (s, size))).unzip();
         let (surfaces, sizes): (Vec<_>, Vec<_>) = rest.into_iter().unzip();
         let adapter = instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::LowPower, // integrated GPU is plenty
             compatible_surface: surfaces.first(),
-            force_fallback_adapter: false,
+            force_fallback_adapter: cpu,
         })
         .await
-        .ok_or("no GPU adapter")?;
+        .ok_or(if cpu { NO_CPU_ADAPTER } else { NO_ADAPTER })?;
         // WebGL2 can't do everything WebGPU and DX12 can
         let base = if adapter.get_info().backend == wgpu::Backend::Gl { wgpu::Limits::downlevel_webgl2_defaults() } else { wgpu::Limits::downlevel_defaults() };
         let (device, queue) = adapter.request_device(
@@ -270,8 +276,12 @@ impl<W> Gpu<W> {
             instance, device, queue, layout, blit_layout, widget_layout,
             main_pipe, gust_pipe, part_pipe, blit_pipe, widget_pipe, scale: 1.0,
             sampler, nearest, pictures, motion, sway, overlays: Vec::new(),
-            img_size: [16.0, 9.0], format, backend: adapter.get_info().backend, screens: Vec::new(),
+            img_size: [16.0, 9.0], format, info: adapter.get_info(), screens: Vec::new(),
         };
+        // a screen the adapter can't present to is an error, not a panic: the caller can then
+        // try the software renderer
+        gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        gpu.device.push_error_scope(wgpu::ErrorFilter::Internal);
         for ((window, surface), (width, height)) in handles.into_iter().zip(surfaces).zip(sizes) {
             let config = wgpu::SurfaceConfiguration {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -292,6 +302,11 @@ impl<W> Gpu<W> {
             });
             let bind = gpu.make_bind(&ubuf);
             gpu.screens.push(Screen { window, surface, config, ubuf, bind, low: None });
+        }
+        for scope in ["internal", "validation"] {
+            if let Some(e) = gpu.device.pop_error_scope().await {
+                return Err(format!("screen setup ({scope}): {e}"));
+            }
         }
         gpu.make_lows();
         let _ = &gpu.instance;
@@ -415,7 +430,17 @@ impl<W> Gpu<W> {
     }
 
     pub fn backend(&self) -> wgpu::Backend {
-        self.backend
+        self.info.backend
+    }
+
+    /// Drawing with a software renderer on the processor (asked for, or the only adapter there is).
+    pub fn on_cpu(&self) -> bool {
+        self.info.device_type == wgpu::DeviceType::Cpu
+    }
+
+    /// The adapter's name, e.g. "AMD Radeon(TM) Graphics" or "Microsoft Basic Render Driver".
+    pub fn adapter_name(&self) -> &str {
+        &self.info.name
     }
 
     /// Resize the first screen whose handle matches.

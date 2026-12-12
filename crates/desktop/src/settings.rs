@@ -1107,6 +1107,8 @@ fn page_performance(ui: &mut egui::Ui, f: &mut Form) {
         f.float(ui, "Render scale", &["render_scale"], 0.25..=1.0, 1.0, "Below 1 draws fewer pixels and stretches them. Only helps on 4K screens or weak GPUs.");
     });
     ui.add_space(10.0);
+    renderer(ui, f);
+    ui.add_space(10.0);
     switch(ui, f, "Pause behind fullscreen apps", &["pause_on_fullscreen"], true,
         "Stops drawing while a game or video is fullscreen.");
     switch(ui, f, "Pause when windows cover the desktop", &["performance", "pause_when_covered"], false,
@@ -1118,6 +1120,33 @@ fn page_performance(ui: &mut egui::Ui, f: &mut Form) {
     switch(ui, f, "Fast picture sampling", &["performance", "fast_sampling"], false,
         "Reads the picture once per pixel instead of three times when Colour fringe is off (Effects). \
          Looks exactly the same, and saves about 6 % of the GPU work.");
+}
+
+/// `renderer`: the graphics chip, or Windows' software renderer on the processor.
+fn renderer(ui: &mut egui::Ui, f: &mut Form) {
+    let cur = get_s(f.doc, &["renderer"]).unwrap_or_else(|| "gpu".into());
+    let mut pick = if cur.trim().eq_ignore_ascii_case("cpu") { "cpu" } else { "gpu" };
+    ui.label(egui::RichText::new("Draw with").strong());
+    ui.horizontal(|ui| {
+        ui.radio_value(&mut pick, "gpu", "Graphics chip");
+        ui.radio_value(&mut pick, "cpu", "Processor");
+    });
+    if pick != cur {
+        set(f.doc, &["renderer"], pick.to_string());
+        f.changed = true;
+    }
+    ui.indent("renderer", |ui| {
+        ui.label(egui::RichText::new(
+            "Use the processor when the graphics chip is weak, its driver is broken, or the wallpaper \
+             stays black. It costs more of the processor, so the frame rate is kept low. RWall restarts \
+             to switch, and falls back to the processor by itself if the graphics chip won't start.").weak());
+    });
+    if pick == "cpu" {
+        grid(ui, "perf-cpu", |ui| {
+            f.int(ui, "Frame rate on the processor", &["cpu_fps"], 5..=30, 15, "While drawing on the processor, the frame rate stays at or below this. 10\u{2013}15 keeps it light.");
+        });
+    }
+    ui.add_space(8.0);
 }
 
 fn page_sound(ui: &mut egui::Ui, f: &mut Form) {

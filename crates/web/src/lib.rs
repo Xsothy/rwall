@@ -89,7 +89,7 @@ impl Preview {
         })
         .await;
         let surface = instance.create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone())).map_err(err)?;
-        let mut gpu = gpu::Gpu::from_surfaces(instance, vec![(canvas, surface, (w, h))]).await.map_err(err)?;
+        let mut gpu = gpu::Gpu::from_surfaces(instance, vec![(canvas, surface, (w, h))], false).await.map_err(err)?;
         let t_gpu = now_ms();
 
         // the pictures, sized as the desktop sizes them (1.25 × the screen, at most the GPU's limit)
