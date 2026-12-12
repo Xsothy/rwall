@@ -287,7 +287,7 @@ Flat solid shapes with hard crisp edges. No shading, no gradients, no outlines, 
   <section class="group">
     <div class="group-head">
       <h2>Where the sky ends</h2>
-      <p>Cloud shadows fall on the land below this line, never on the sky. Drag the line on the picture. 0 % means no sky (a view from above), so shadows fall anywhere.</p>
+      <p>Ripples on the water are smaller near this line and bigger up close. Drag the line on the picture. 0 % means no sky (a view from above).</p>
     </div>
     {#if pics.day}
       <div class="skyline" bind:this={box} title="Drag to move the sky line" role="slider" tabindex="0" aria-label="Sky line" aria-valuemin="0" aria-valuemax="90" aria-valuenow={shownHz}
@@ -296,8 +296,8 @@ Flat solid shapes with hard crisp edges. No shading, no gradients, no outlines, 
         onpointerup={() => { if (dragHz !== null) { save([...base, 'horizon'], dragHz, false, true); toast(`Sky line saved at ${dragHz} %`); dragHz = null; } }}
         onkeydown={(e) => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (d) { e.preventDefault(); save([...base, 'horizon'], Math.min(90, Math.max(0, hz + d)), false, true); } }}>
         <Thumb path={pics.day} width={640} />
-        <div class="sky" style="height:{shownHz}%">{#if shownHz > 8}<span>Sky · no cloud shadows</span>{/if}</div>
-        <span class="land" style={shownHz > 80 ? 'display:none' : ''}>Land · cloud shadows fall here</span>
+        <div class="sky" style="height:{shownHz}%">{#if shownHz > 8}<span>Sky</span>{/if}</div>
+        <span class="land" style={shownHz > 80 ? 'display:none' : ''}>Land</span>
       </div>
     {/if}
     <div class="rows">

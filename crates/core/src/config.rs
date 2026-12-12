@@ -83,7 +83,7 @@ pub struct Settings {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImagesCfg {
     pub night: Option<PathBuf>,
-    /// where the sky ends, share of the height from the top (cloud shadows stay below);
+    /// where the sky ends, share of the height from the top (the water's perspective starts there);
     /// None = found in each picture
     pub horizon: Option<f32>,
     pub dawn: Option<PathBuf>,
@@ -105,10 +105,6 @@ pub struct ImagesCfg {
 pub struct LightCfg {
     pub amount: f32,
     pub weather_amount: f32,
-    /// strength of the cloud shadows drifting over the land
-    pub cloud_shadows: f32,
-    /// "auto" (pictures without sky), "on" or "off"
-    pub cloud_shadow_mode: String,
     /// `[light.<moment>]` tables overriding the built-in moments.
     pub overrides: toml::Table,
     /// `[tone.<condition>]`: Shadows / Highlights per weather
@@ -474,8 +470,6 @@ timelapse = 0            # fast-forward demo: 360 = a day in 4 min, 1440 = a day
 [light]
 amount = 1.0
 weather_amount = 1.0
-cloud_shadow_mode = "auto" # moving cloud-shadow patches: auto = only in pictures without sky | on | off
-cloud_shadows = 1.0      # their strength
 # Override any moment: night blue_dawn sunrise morning midday golden sunset blue_dusk
 # [light.golden]
 # tint = "#ff9a3c"
@@ -676,8 +670,6 @@ pub fn load_str(text: &str, dir: &Path, weather: Option<&WeatherNow>) -> Result<
     let light = LightCfg {
         amount: lt.and_then(|t| t.get("amount")).and_then(float).unwrap_or(1.0).clamp(0.0, 2.0) as f32,
         weather_amount: lt.and_then(|t| t.get("weather_amount")).and_then(float).unwrap_or(1.0).clamp(0.0, 2.0) as f32,
-        cloud_shadows: lt.and_then(|t| t.get("cloud_shadows")).and_then(float).unwrap_or(1.0).clamp(0.0, 2.0) as f32,
-        cloud_shadow_mode: lt.and_then(|t| t.get("cloud_shadow_mode")).and_then(|v| v.as_str()).unwrap_or("auto").trim().to_ascii_lowercase(),
         overrides: lt.map(|t| t.iter().filter(|(_, v)| v.is_table()).map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default(),
         tone: root.get("tone").and_then(|v| v.as_table()).cloned().unwrap_or_default(),
     };
@@ -792,7 +784,7 @@ fn find_samples(cfg_dir: &Path) -> Option<PathBuf> {
 pub fn load_defaults() -> Settings {
     Settings { image: None, fps: 30, render_scale: 1.0, pause_on_fullscreen: true, effects: Effects::default(), weather: WeatherCfg::default(),
         images: ImagesCfg { night: None, horizon: None, dawn: None, day: None, dusk: None, mask: None, mode: "auto".into(), timelapse: 0.0, dawn_minutes: 60.0, dusk_minutes: 60.0 },
-        light: LightCfg { amount: 1.0, weather_amount: 1.0, cloud_shadows: 1.0, cloud_shadow_mode: "auto".into(), overrides: toml::Table::new(), tone: toml::Table::new() },
+        light: LightCfg { amount: 1.0, weather_amount: 1.0, overrides: toml::Table::new(), tone: toml::Table::new() },
         widget: WidgetCfg { enabled: false, corner: "top-right".into(), margin: 32.0, scale: 1.0, monitor: 0, collapsed: false },
         piano: PianoCfg::default(),
         performance: PerformanceCfg::default(),

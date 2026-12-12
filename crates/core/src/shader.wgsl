@@ -1,4 +1,4 @@
-// Must match `Uniforms` in gpu.rs (60 x f32).
+// Must match `Uniforms` in gpu.rs (56 x f32).
 struct U {
   res: vec2f, img: vec2f,
   t: f32, zoom: f32, pan: f32, _p1: f32,
@@ -11,7 +11,6 @@ struct U {
   g_mul: vec3f, g_exposure: f32,
   g_contrast: f32, g_sat: f32, g_haze: f32, _p0: f32,
   tone: vec4f,              // shadows, highlights (-1..1), tonal width, local (0..1)
-  cloud: vec4f,             // cloud shadows: coverage (0..1), darkness, drift x, drift y
   opt: vec4f,               // x: fast sampling, y: wind_gusts toggle (1 = show curling breeze ribbons)
   horizon: vec4f,           // where the sky ends in the night/dawn/day/dusk picture (0 = no sky)
   nature: vec4f,            // pond water (0..1), trees (0..1; posed on the CPU, sway.rs), wind, art pixel rows
@@ -89,28 +88,6 @@ fn shadows_highlights(c: vec3f, uv: vec2f) -> vec3f {
   return o;
 }
 fn hash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(12.9898, 78.233))) * 43758.5453); }
-// smooth value noise, and a few octaves of it: soft cloud shapes
-fn vnoise(p: vec2f) -> f32 {
-  let i = floor(p);
-  let f = fract(p);
-  let s = f * f * (3.0 - 2.0 * f);
-  let a = hash(i);
-  let b = hash(i + vec2f(1.0, 0.0));
-  let c = hash(i + vec2f(0.0, 1.0));
-  let d = hash(i + vec2f(1.0, 1.0));
-  return mix(mix(a, b, s.x), mix(c, d, s.x), s.y);
-}
-fn clouds(p: vec2f) -> f32 {
-  return 0.55 * vnoise(p) + 0.3 * vnoise(p * 2.03 + 7.1) + 0.15 * vnoise(p * 4.07 + 3.3);
-}
-// Shadows of clouds drifting over the land: `coverage` of the picture is in shade (soft
-// edges), the rest stays in full sun. Tied to the picture, so they move with it.
-fn cloud_shade(uv: vec2f) -> f32 {
-  let q = uv * vec2f(u.img.x / u.img.y, 1.0) * 2.4 + u.cloud.zw * u.t;
-  let n = clouds(q);
-  let edge = 1.0 - u.cloud.x;  // fbm sits roughly in 0.2..0.8; spread it to 0..1 first
-  return smoothstep(edge - 0.1, edge + 0.1, (n - 0.2) / 0.6);
-}
 fn hue_rot(c: vec3f, a: f32) -> vec3f {
   let k = vec3f(0.57735);
   let ca = cos(a);
@@ -223,9 +200,12 @@ fn hue_rot(c: vec3f, a: f32) -> vec3f {
         let S = floor(A);
         let home = floor(S / cs);
         var lit = array<f32, 6>(0.85, 0.7, 0.6, 0.5, 0.4, 0.3);
-        for (var j = -1; j <= 1; j++) {
-          for (var i = -1; i <= 1; i++) {
-            let cell = home + vec2f(f32(i), f32(j));
+        // a ring reaches under 8 px sideways and 4 px up or down (persp is at most 1.35), so only
+        // this patch and the nearest one each way can ring here
+        let near = select(vec2f(1.0), vec2f(-1.0), S - home * cs < cs * 0.5);
+        for (var j = 0; j <= 1; j++) {
+          for (var i = 0; i <= 1; i++) {
+            let cell = home + vec2f(f32(i), f32(j)) * near;
             let k = t / 1.2 + hash(cell + 13.0);   // 1.2 s turns, each patch at its own phase
             let n = floor(k);
             if (hash(cell + n * 7.31) > rainfall) { continue; }   // no drop this turn
@@ -321,12 +301,6 @@ fn hue_rot(c: vec3f, a: f32) -> vec3f {
   if (fall > 0.0) { c = mix(c, c * 1.12 + vec3f(0.07, 0.08, 0.09), fall); }
   else if (fall < 0.0) { c = mix(c, c * 0.8, -fall); }
   if (u.tone.x != 0.0 || u.tone.y != 0.0) { c = shadows_highlights(c, p); }
-  if (u.cloud.y > 0.001) {
-    // cloud shadows fall on the land, never on the sky above the horizon
-    let hz = dot(u.w, u.horizon);
-    let ground = select(1.0, smoothstep(hz - 0.04, hz + 0.04, p.y), hz > 0.001);
-    c *= 1.0 - u.cloud.y * cloud_shade(p) * ground;
-  }
   // bloom: bright areas are pre-blurred once on image load, so this is a single sample
   c += u.glow * 0.9 * glow_at(p) * (1.0 + 0.3 * sin(t * 0.7));
   // color

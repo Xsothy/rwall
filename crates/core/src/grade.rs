@@ -14,12 +14,10 @@ pub struct Grade {
     pub haze: f32,
     /// Shadows / Highlights: shadows, highlights (-1..1), tonal width, local (0..1)
     pub tone: [f32; 4],
-    /// cloud shadows drifting over the land: share of the picture in shade (0..1), darkness
-    pub cloud_shadow: [f32; 2],
 }
 
 impl Grade {
-    pub const NEUTRAL: Grade = Grade { mul: [1.0; 3], exposure: 1.0, contrast: 1.0, sat: 1.0, haze: 0.0, tone: [0.0, 0.0, 0.5, 0.6], cloud_shadow: [0.5, 0.0] };
+    pub const NEUTRAL: Grade = Grade { mul: [1.0; 3], exposure: 1.0, contrast: 1.0, sat: 1.0, haze: 0.0, tone: [0.0, 0.0, 0.5, 0.6] };
 
     /// `tint` shifts hue without changing brightness; `strength` 0..1.
     fn new(tint: [f32; 3], strength: f32, exposure: f32, contrast: f32, sat: f32) -> Grade {
@@ -37,7 +35,6 @@ impl Grade {
             sat: l(a.sat, b.sat),
             haze: l(a.haze, b.haze),
             tone: [l(a.tone[0], b.tone[0]), l(a.tone[1], b.tone[1]), l(a.tone[2], b.tone[2]), l(a.tone[3], b.tone[3])],
-            cloud_shadow: [l(a.cloud_shadow[0], b.cloud_shadow[0]), l(a.cloud_shadow[1], b.cloud_shadow[1])],
         }
     }
 
@@ -149,54 +146,17 @@ fn time_grade(t: f32, rise: f32, set: f32, cfg: &LightCfg) -> Grade {
 /// Built-in Shadows / Highlights per weather (percent, like Photoshop):
 /// condition, shadows, highlights, tonal width, local, strength at night.
 /// Bad weather pulls the sunlit areas down instead of darkening everything, and does
-/// much less at night, when the picture is already dark. These are for an even dim, used
-/// when there are no cloud-shadow patches (pictures with sky); see PATCHY.
+/// much less at night, when the picture is already dark.
 pub const TONES: &[(&str, f32, f32, f32, f32, f32)] = &[
     ("rain", -8.0, -50.0, 80.0, 60.0, 20.0),
     ("storm", -14.0, -62.0, 85.0, 60.0, 25.0),
     ("snow", 10.0, 0.0, 50.0, 60.0, 50.0),
 ];
 
-/// Lighter overall dim where cloud-shadow patches do part of the darkening (pictures with
-/// little or no sky): condition, shadows, highlights, tonal width.
-const PATCHY: &[(&str, f32, f32, f32)] = &[
-    ("rain", -4.0, -38.0, 75.0),
-    ("storm", -8.0, -50.0, 80.0),
-];
-
-/// How much cloud-shadow patches are used (0..1): `[light] cloud_shadow_mode` "on" / "off",
-/// or "auto": on for pictures without sky, off where sky shows (a shadow in the sky looks
-/// wrong). `sky` per night/dawn/day/dusk picture (1 = it has sky), `w` the picture weights.
-pub(crate) fn patches(cfg: &LightCfg, w: [f32; 4], sky: [f32; 4]) -> f32 {
-    match cfg.cloud_shadow_mode.as_str() {
-        "on" => 1.0,
-        "off" => 0.0,
-        _ => (1.0 - (0..4).map(|i| w[i] * sky[i]).sum::<f32>()).clamp(0.0, 1.0),
-    }
-}
-
-/// Cloud shadows for `cover` (0..1) of the sky: a few passing patches under a few clouds,
-/// most of the land under broken cloud, and under full overcast they merge into the even
-/// dim that Shadows / Highlights gives. Sunlight only: none at night, none in fog.
-pub(crate) fn cloud_shadows(cover: f32, cond: &str, day: f32, amount: f32) -> [f32; 2] {
-    if cond == "fog" || amount <= 0.0 {
-        return [0.5, 0.0];
-    }
-    let c = cover.clamp(0.0, 1.0);
-    let shade = (0.05 + 0.9 * c).min(0.95);
-    // distinct shadows: grow from ~10 % cover, strongest around 50-80 %, fade towards overcast
-    let distinct = smooth((c - 0.08) / 0.3) * (1.0 - 0.65 * smooth((c - 0.8) / 0.2));
-    [shade, 0.32 * distinct * day.clamp(0.0, 1.0) * amount]
-}
-
 /// `[tone.<condition>]` over the built-in values, scaled by `k` and by how much of the
-/// night picture is showing (`night_w`). `patch` = how much cloud-shadow patches are used.
-fn tone_for(cfg: &LightCfg, cond: &str, k: f32, night_w: f32, patch: f32) -> Option<[f32; 4]> {
-    let mut base = TONES.iter().find(|t| t.0 == cond).copied().unwrap_or((cond, 0.0, 0.0, 50.0, 60.0, 30.0));
-    if let Some(p) = PATCHY.iter().find(|t| t.0 == cond) {
-        let l = |a: f32, b: f32| a + (b - a) * patch;
-        (base.1, base.2, base.3) = (l(base.1, p.1), l(base.2, p.2), l(base.3, p.3));
-    }
+/// night picture is showing (`night_w`).
+fn tone_for(cfg: &LightCfg, cond: &str, k: f32, night_w: f32) -> Option<[f32; 4]> {
+    let base = TONES.iter().find(|t| t.0 == cond).copied().unwrap_or((cond, 0.0, 0.0, 50.0, 60.0, 30.0));
     let o = cfg.tone.get(cond).and_then(|v| v.as_table());
     if o.is_none() && !TONES.iter().any(|t| t.0 == cond) {
         return None;
@@ -214,7 +174,7 @@ fn tone_for(cfg: &LightCfg, cond: &str, k: f32, night_w: f32, patch: f32) -> Opt
 
 /// Clouds dull and cool the light (and weaken a golden hour), fog hazes it. How dark bad
 /// weather gets comes from Shadows / Highlights (`tone_for`), not from exposure.
-fn weather_grade(g: &mut Grade, w: &WeatherNow, cfg: &LightCfg, night_w: f32, patch: f32) {
+fn weather_grade(g: &mut Grade, w: &WeatherNow, cfg: &LightCfg, night_w: f32) {
     let amount = cfg.weather_amount;
     // the grey of bad weather is halved at night, so warm windows and lanterns keep their colour
     let day = 1.0 - 0.5 * night_w;
@@ -228,8 +188,7 @@ fn weather_grade(g: &mut Grade, w: &WeatherNow, cfg: &LightCfg, night_w: f32, pa
         "rain" => (0.5 + 0.5 * (w.rain_mm_h / 8.0).clamp(0.0, 1.0)) * amount,
         _ => amount,
     };
-    g.cloud_shadow = cloud_shadows(w.cloud_cover / 100.0, cond, 1.0 - night_w, cfg.cloud_shadows * amount * patch);
-    if let Some(t) = tone_for(cfg, cond, k, night_w, patch) {
+    if let Some(t) = tone_for(cfg, cond, k, night_w) {
         g.tone = t;
     }
     match w.cond {
@@ -259,15 +218,15 @@ pub fn picture_light(img: &image::RgbaImage, slot: usize) -> f32 {
 
 /// Everything the renderer needs for time `t`. Per night/dawn/day/dusk picture:
 /// `own_light` 0 = no picture there (a stand-in is shown), else how much of its own light it
-/// carries (`picture_light`); `sky` 1 = it shows sky (no cloud-shadow patches in auto mode).
-pub fn light(t: f32, rise: f32, set: f32, hold: (f32, f32), cfg: &LightCfg, weather: Option<&WeatherNow>, own_light: [f32; 4], sky: [f32; 4]) -> ([f32; 4], Grade) {
+/// carries (`picture_light`).
+pub fn light(t: f32, rise: f32, set: f32, hold: (f32, f32), cfg: &LightCfg, weather: Option<&WeatherNow>, own_light: [f32; 4]) -> ([f32; 4], Grade) {
     let w = picture_weights(t, rise, set, hold);
     // A painted dawn/dusk picture already has its sunrise/sunset colours: tint it at most 25 %,
     // and not at all when it's already warm (AI pictures usually are), so it never doubles up.
     let own = w[1] * own_light[1] + w[3] * own_light[3];
     let mut g = time_grade(t, rise, set, cfg).scaled(cfg.amount * (1.0 - own));
     if let Some(weather) = weather {
-        weather_grade(&mut g, weather, cfg, w[0], patches(cfg, w, sky));
+        weather_grade(&mut g, weather, cfg, w[0]);
     }
     (w, g)
 }
@@ -277,60 +236,21 @@ mod tests {
     use super::*;
 
     fn cfg(tone: &str) -> LightCfg {
-        LightCfg { amount: 1.0, weather_amount: 1.0, cloud_shadows: 1.0, cloud_shadow_mode: "auto".into(), overrides: toml::Table::new(), tone: tone.parse().unwrap() }
-    }
-
-    #[test]
-    fn auto_patches_only_without_sky() {
-        let c = cfg("");
-        let day = [0.0, 0.0, 1.0, 0.0];
-        assert_eq!(patches(&c, day, [0.0; 4]), 1.0); // cottage: no sky -> patches
-        assert_eq!(patches(&c, day, [0.0, 0.0, 1.0, 0.0]), 0.0); // forest day: sky -> even dim
-        assert_eq!(patches(&c, [0.0, 0.0, 0.5, 0.5], [0.0, 0.0, 1.0, 0.0]), 0.5); // blending pictures
-        let on = LightCfg { cloud_shadow_mode: "on".into(), ..cfg("") };
-        let off = LightCfg { cloud_shadow_mode: "off".into(), ..cfg("") };
-        assert_eq!((patches(&on, day, [1.0; 4]), patches(&off, day, [0.0; 4])), (1.0, 0.0));
-        // with patches the overall dim is lighter, so it never doubles up
-        let even = tone_for(&c, "rain", 1.0, 0.0, 0.0).unwrap();
-        let patchy = tone_for(&c, "rain", 1.0, 0.0, 1.0).unwrap();
-        assert!(even[1] < patchy[1] && (patchy[1] + 0.38).abs() < 1e-6, "{even:?} {patchy:?}");
-        // in a picture with sky there are no cloud shadows at all
-        let mut wn = crate::weather::synth(2, None, true);
-        wn.cloud_cover = 50.0;
-        let (_, g) = light(720.0, 360.0, 1080.0, (60.0, 60.0), &c, Some(&wn), [1.0; 4], [1.0; 4]);
-        assert_eq!(g.cloud_shadow[1], 0.0);
-        let (_, g) = light(720.0, 360.0, 1080.0, (60.0, 60.0), &c, Some(&wn), [1.0; 4], [0.0; 4]);
-        assert!(g.cloud_shadow[1] > 0.2);
-    }
-
-    #[test]
-    fn cloud_shadows_follow_the_cover() {
-        let at = |c: f32| cloud_shadows(c, "cloudy", 1.0, 1.0);
-        // clear sky: nothing; a few clouds: a little; scattered/broken: clear patches; overcast: softer
-        assert!(at(0.0)[1] < 0.01);
-        assert!(at(0.2)[1] > 0.05 && at(0.2)[1] < at(0.5)[1]);
-        assert!(at(0.5)[1] > 0.25 && at(0.75)[1] > 0.25);
-        assert!(at(1.0)[1] < at(0.75)[1] * 0.5);
-        // more cover = more of the land in shade
-        assert!(at(0.2)[0] < at(0.45)[0] && at(0.45)[0] < at(0.75)[0]);
-        // none at night, none in fog, off when turned off
-        assert_eq!(cloud_shadows(0.5, "cloudy", 0.0, 1.0)[1], 0.0);
-        assert_eq!(cloud_shadows(0.5, "fog", 1.0, 1.0)[1], 0.0);
-        assert_eq!(cloud_shadows(0.5, "cloudy", 1.0, 0.0)[1], 0.0);
+        LightCfg { amount: 1.0, weather_amount: 1.0, overrides: toml::Table::new(), tone: tone.parse().unwrap() }
     }
 
     #[test]
     fn storm_is_gentler_at_night_and_configurable() {
         let c = cfg("");
-        let day = tone_for(&c, "storm", 1.0, 0.0, 0.0).unwrap();
-        let night = tone_for(&c, "storm", 1.0, 1.0, 0.0).unwrap();
+        let day = tone_for(&c, "storm", 1.0, 0.0).unwrap();
+        let night = tone_for(&c, "storm", 1.0, 1.0).unwrap();
         assert!(day[1] < -0.5 && night[1] > day[1] * 0.4);
         // [tone.storm] overrides, night = 0 switches it off at night
         let c = cfg("[storm]\nhighlights = -80\nnight = 0\n");
-        assert_eq!(tone_for(&c, "storm", 1.0, 0.0, 0.0).unwrap()[1], -0.8);
-        assert_eq!(tone_for(&c, "storm", 1.0, 1.0, 0.0).unwrap()[1], 0.0);
+        assert_eq!(tone_for(&c, "storm", 1.0, 0.0).unwrap()[1], -0.8);
+        assert_eq!(tone_for(&c, "storm", 1.0, 1.0).unwrap()[1], 0.0);
         // clear weather: nothing
-        assert!(tone_for(&cfg(""), "clear_day", 1.0, 0.0, 0.0).is_none());
+        assert!(tone_for(&cfg(""), "clear_day", 1.0, 0.0).is_none());
     }
 
     #[test]
@@ -367,10 +287,10 @@ mod picture_light_tests {
         assert_eq!(picture_light(&fill(60, 80, 120), 1), 0.75);
         // at sunset, a warm painted dusk picture is shown as it is
         let cfg = crate::config::load_defaults().light;
-        let (_, g) = light(1080.0, 360.0, 1080.0, (60.0, 60.0), &cfg, None, [1.0, 1.0, 1.0, 1.0], [0.0; 4]);
+        let (_, g) = light(1080.0, 360.0, 1080.0, (60.0, 60.0), &cfg, None, [1.0, 1.0, 1.0, 1.0]);
         assert!(g.mul.iter().all(|m| (m - 1.0).abs() < 1e-4) && (g.exposure - 1.0).abs() < 1e-4, "{g:?}");
         // a cool one still gets a gentle sunset tint (red up, blue down)
-        let (_, g) = light(1080.0, 360.0, 1080.0, (60.0, 60.0), &cfg, None, [1.0, 0.75, 1.0, 0.75], [0.0; 4]);
+        let (_, g) = light(1080.0, 360.0, 1080.0, (60.0, 60.0), &cfg, None, [1.0, 0.75, 1.0, 0.75]);
         assert!(g.mul[0] > 1.05 && g.mul[2] < 0.95, "{g:?}");
     }
 }

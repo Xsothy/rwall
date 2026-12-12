@@ -184,7 +184,7 @@ export function PromptWizard({ open, initial, onClose }: Props) {
                 ))}
               </div>
               {skyOpt && skyOpt.horizonPct > 0 && (
-                <p className="pw-hint">Tip: Set RWall’s Sky line to ~{skyOpt.horizonPct}% so cloud shadows stay below the sky.</p>
+                <p className="pw-hint">Tip: Set RWall’s Sky line to ~{skyOpt.horizonPct}% so the water’s perspective matches the picture.</p>
               )}
             </div>
           </div>

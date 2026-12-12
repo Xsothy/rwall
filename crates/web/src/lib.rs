@@ -205,9 +205,8 @@ impl Preview {
         let d = clock_diff(self.shown, self.target);
         self.shown = if d.abs() < 0.5 { self.target } else { (self.shown + d * (dt * 3.0).min(1.0)).rem_euclid(1440.0) };
         let im = &self.settings.images;
-        let sky_in = self.horizon.map(|h| (h > 0.05) as u8 as f32);
         let (weights, grade) =
-            grade::light(self.shown, RISE, SET, (im.dawn_minutes, im.dusk_minutes), &self.settings.light, wx.as_ref(), self.own_light, sky_in);
+            grade::light(self.shown, RISE, SET, (im.dawn_minutes, im.dusk_minutes), &self.settings.light, wx.as_ref(), self.own_light);
         if let Some(s) = self.leaves.as_mut() {
             if let Some(m) = s.step(self.time, dt * fx.speed, fx.wind, fx.trees * 2.0) {
                 self.gpu.set_sway(Some(m));

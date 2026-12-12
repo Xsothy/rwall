@@ -10,7 +10,7 @@ export function HeroInfographic() {
     <div
       className="hero-infographic"
       role="img"
-      aria-label="RWall turns one still picture and a painted color mask into a living day-cycle and weather desktop in a single 2.4 millisecond Rust GPU pass using 4.9 percent GPU."
+      aria-label="RWall turns one still picture and a painted color mask into a living day-cycle and weather desktop in a single 2.3 millisecond Rust GPU pass using 4.6 percent GPU."
     >
       {/* Desktop / tablet horizontal flow */}
       <svg className="hero-svg-desktop" viewBox="0 0 1060 74" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -66,7 +66,7 @@ export function HeroInfographic() {
             1 Rust GPU pass
           </text>
           <text x="60" y="45.5" fill="var(--sun-text)" fontSize="11" fontWeight="600" fontFamily="var(--f-mono)">
-            4.9% GPU · 2.4 ms
+            4.6% GPU · 2.3 ms
           </text>
         </g>
 
@@ -137,7 +137,7 @@ export function HeroInfographic() {
             1 GPU pass
           </text>
           <text x="49" y="41" fill="var(--sun-text)" fontSize="10" fontWeight="600" fontFamily="var(--f-mono)">
-            4.9% · 2.4 ms
+            4.6% · 2.3 ms
           </text>
         </g>
 

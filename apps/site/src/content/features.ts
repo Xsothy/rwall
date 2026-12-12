@@ -441,7 +441,6 @@ storm = "storm"`,
         title: 'Bad weather darkens like Shadows/Highlights',
         body: [
           "Bad weather doesn't darken the picture evenly. Like Photoshop's Shadows/Highlights, it pulls down the bright, sunlit areas and leaves the shade alone, so it reads as overcast and stays clear instead of muddy. At night it does much less, and a lit window in a dark night scene keeps its glow.",
-          'Pictures with little or no sky get moving cloud-shadow patches that drift with the wind; pictures with sky get an even dim instead, because a shadow in the sky looks wrong. RWall finds the open sky when a picture loads; if the line is off, drag it in **Settings → Pictures** → **Where the sky ends** (Advanced), or set the **Sky line** slider there. **Cloud shadows** (Auto, On, Off) is in **Settings → Light & colour**.',
           'The strength is in **Settings → Bad weather**: a tab for each weather with **Shadows** and **Highlights**, and in Advanced **Tonal width**, **Local** and **At night**.',
         ],
         code: {
@@ -457,7 +456,7 @@ night = 30             #    0..100  strength at night, in %`,
         media: [
           shot(
             'settings-light',
-            'The Light & colour page: time-of-day colour strength, weather on the light, and cloud shadows auto, on or off.',
+            'The Light & colour page: time-of-day colour strength and weather on the light.',
             PREVIEW_NOTE,
           ),
         ],
@@ -767,7 +766,7 @@ default = true`,
         title: 'Pictures and scenes',
         body: [
           'The Pictures page keeps several scenes (sets of 4 pictures): **+ New scene** adds one, a click on a scene card shows it on the desktop, and **Rename**, **Duplicate** and **Delete…** act on the one being shown.',
-          'Under each picture there is a ready AI prompt with **Copy prompt**: make Day first, then give it to the generator as the reference for the other three, so the four line up and blend smoothly. In Advanced, **Where the sky ends** lets you drag the sky line on the Day picture to set where cloud shadows stop.',
+          'Under each picture there is a ready AI prompt with **Copy prompt**: make Day first, then give it to the generator as the reference for the other three, so the four line up and blend smoothly. In Advanced, **Where the sky ends** lets you drag the sky line on the Day picture to match the water’s perspective to the picture.',
         ],
         code: {
           lang: 'toml',
@@ -790,7 +789,7 @@ night = 'C:\\path\\to\\cottage-night.png'`,
       {
         title: 'Performance switches',
         body: [
-          '**Settings → Performance** holds the **Frame rate**, which is what drives GPU use, and the optional savings, all off by default: **Pause when windows cover the desktop**, **Smart frame rate** (20 fps for slow looks, full rate for rain, snow and lightning), and **Fast picture sampling** (Advanced). Rendering also stops while a fullscreen app is in front (**Pause behind fullscreen apps**, on by default).',
+          '**Settings → Performance** holds the **Frame rate**, which is what drives GPU use, and the optional savings, all off by default: **Pause when windows cover the desktop**, **Smart frame rate** (20 fps for slow looks, full rate for rain, snow and lightning), and **Fast picture sampling** (Advanced). Rendering also stops while a fullscreen app is in front (**Pause behind fullscreen apps**, on by default). With **Pause when windows cover the desktop** on, RWall also stops drawing while maximized windows hide the whole desktop, so it uses 0 % of the graphics chip until you can see the wallpaper again, then carries on where it left off.',
         ],
         media: [
           shot(

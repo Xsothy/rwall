@@ -559,7 +559,7 @@ impl App {
         });
         let idea = if idea.trim().is_empty() { DEFAULT_IDEA.to_string() } else { idea.trim().to_string() };
         ui.add_space(6.0);
-        // where the sky ends: cloud shadows stay below it
+        // where the sky ends: the water's perspective starts there
         let hz_path = at("horizon");
         let hz_path = keys(&hz_path);
         let day = get_s(&self.doc, &keys(&at("day"))).filter(|s| !s.trim().is_empty()).map(PathBuf::from);
@@ -568,7 +568,7 @@ impl App {
         grid(ui, "horizon", |ui| {
             let found = if auto > 0.0 { format!("found {:.0} % in the day picture", auto * 100.0) } else { "no sky found (a view from above)".into() };
             f.int(ui, "Sky ends at (% from top)", &hz_path, 0..=90, (auto * 100.0).round() as i64,
-                &format!("Cloud shadows fall on the land below this line, never on the sky. 0 = no sky, shadows everywhere. \
+                &format!("Ripples on the water are smaller near this line and bigger up close. 0 = no sky (a view from above). \
                           Without a value it's found in each picture ({found}); \u{21BA} goes back to that."));
         });
         *changed |= f.changed;
@@ -1045,11 +1045,6 @@ fn page_light(ui: &mut egui::Ui, f: &mut Form) {
     grid(ui, "light", |ui| {
         f.float(ui, "Time-of-day colour", &["light", "amount"], 0.0..=2.0, 1.0, "0 = off, 1 = default strength.");
         f.float(ui, "Weather on the light", &["light", "weather_amount"], 0.0..=2.0, 1.0, "How much clouds, rain and fog change the light. 0 = off.");
-        f.choice(ui, "Cloud shadows", &["light", "cloud_shadow_mode"], &strings(&["auto", "on", "off"]), "auto",
-            "Moving shadow patches of clouds on the land. auto = only in pictures with little or no sky (a view from above); \
-             where sky shows, cloudy weather dims the picture evenly instead.");
-        f.float(ui, "Cloud shadow strength", &["light", "cloud_shadows"], 0.0..=2.0, 1.0,
-            "Shadows of clouds drifting over the land, following the real cloud cover: a few patches when it's partly cloudy, most of the land when it's very cloudy. Daytime only. 0 = off.");
     });
     for (name, tint, strength, exposure, contrast, sat) in grade::moment_defaults() {
         let title = name.replace('_', " ");

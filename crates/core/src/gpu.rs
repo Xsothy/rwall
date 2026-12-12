@@ -18,7 +18,6 @@ pub struct Uniforms {
     g_mul: [f32; 3], g_exposure: f32,
     g_contrast: f32, g_sat: f32, g_haze: f32, _p0: f32,
     tone: [f32; 4],
-    cloud: [f32; 4],
     opt: [f32; 4],
     horizon: [f32; 4],
     nature: [f32; 4],
@@ -55,8 +54,6 @@ impl Uniforms {
             pspeed: e.fall_speed, wind: e.wind, pr, pg, pb, lightning: e.lightning,
             w, g_mul: g.mul, g_exposure: g.exposure, g_contrast: g.contrast, g_sat: g.sat, g_haze: g.haze, _p0: 0.0,
             tone: g.tone,
-            // drift with the wind (particles' wind, which follows the real wind), always a little
-            cloud: [g.cloud_shadow[0], g.cloud_shadow[1], 0.004 + 0.012 * e.wind.abs().min(2.0) * e.wind.signum(), 0.0025],
             opt: [0.0, e.wind_gusts as u8 as f32, 0.0, 0.0],
             horizon: [0.0; 4],
             // pond ripples, tree sway, and the wind (which follows the real wind)
@@ -103,7 +100,8 @@ pub struct Screen<W> {
     low: Option<LowRes>,
 }
 
-/// Reduced-resolution target the scene is drawn into, then stretched to the screen.
+/// Target the scene is drawn into before it goes to the screen: at reduced resolution
+/// (render_scale < 1), or once for several screens of the same size.
 struct LowRes {
     view: wgpu::TextureView,
     blit: wgpu::BindGroup,
@@ -295,6 +293,7 @@ impl<W> Gpu<W> {
             let bind = gpu.make_bind(&ubuf);
             gpu.screens.push(Screen { window, surface, config, ubuf, bind, low: None });
         }
+        gpu.make_lows();
         let _ = &gpu.instance;
         Ok(gpu)
     }
@@ -426,7 +425,7 @@ impl<W> Gpu<W> {
             s.config.width = w.max(1);
             s.config.height = h.max(1);
             s.surface.configure(&self.device, &s.config);
-            self.screens[i].low = self.make_low(i);
+            self.make_lows();
         }
     }
 
@@ -437,13 +436,24 @@ impl<W> Gpu<W> {
             return;
         }
         self.scale = scale;
+        self.make_lows();
+    }
+
+    /// The first screen as big as screen `i`: they show the same scene, kept in that one's `low`.
+    fn same_as(&self, i: usize) -> usize {
+        let size = |s: &Screen<W>| (s.config.width, s.config.height);
+        self.screens.iter().position(|s| size(s) == size(&self.screens[i])).unwrap_or(i)
+    }
+
+    fn make_lows(&mut self) {
         for i in 0..self.screens.len() {
             self.screens[i].low = self.make_low(i);
         }
     }
 
     fn make_low(&self, i: usize) -> Option<LowRes> {
-        if self.scale >= 0.999 {
+        let shared = (0..self.screens.len()).any(|j| j != i && self.same_as(j) == i);
+        if self.same_as(i) != i || (self.scale >= 0.999 && !shared) {
             return None;
         }
         let c = &self.screens[i].config;
@@ -488,11 +498,18 @@ impl<W> Gpu<W> {
             .forget_lifetime()
         };
         let clear = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
+        let hidden = |i: usize| skip.get(i).copied().unwrap_or(false);
+        // per group of same-sized screens: is this frame's scene in the shared target yet?
+        let mut drawn = vec![false; self.screens.len()];
         for (i, s) in self.screens.iter().enumerate() {
-            if skip.get(i).copied().unwrap_or(false) {
+            if hidden(i) {
                 continue;
             }
-            u.res = match &s.low {
+            let group = self.same_as(i);
+            // at full resolution a screen with nobody to share with is drawn to directly
+            let alone = !(0..self.screens.len()).any(|j| j != i && !hidden(j) && self.same_as(j) == group);
+            let low = self.screens[group].low.as_ref().filter(|_| self.scale < 0.999 || !alone);
+            u.res = match low {
                 Some(l) => [l.size[0] as f32, l.size[1] as f32],
                 None => [s.config.width as f32, s.config.height as f32],
             };
@@ -507,9 +524,9 @@ impl<W> Gpu<W> {
             };
             let view = frame.texture.create_view(&Default::default());
             let mut enc = self.device.create_command_encoder(&Default::default());
-            {
-                // scene -> low-res target if scaling, else straight to the screen
-                let mut pass = begin(&mut enc, s.low.as_ref().map_or(&view, |l| &l.view), clear);
+            if low.is_none() || !drawn[group] {
+                // scene -> its own target if scaling or sharing, else straight to the screen
+                let mut pass = begin(&mut enc, low.map_or(&view, |l| &l.view), clear);
                 pass.set_bind_group(0, &s.bind, &[]);
                 pass.set_pipeline(&self.main_pipe);
                 pass.draw(0..3, 0..1);
@@ -523,7 +540,8 @@ impl<W> Gpu<W> {
                     pass.draw(0..6, 0..count);
                 }
             }
-            if let Some(l) = &s.low {
+            drawn[group] = true;
+            if let Some(l) = low {
                 let mut pass = begin(&mut enc, &view, clear);
                 pass.set_bind_group(0, &l.blit, &[]);
                 pass.set_pipeline(&self.blit_pipe);
@@ -697,7 +715,7 @@ mod tests {
 
     #[test]
     fn uniforms_match_shader() {
-        assert_eq!(std::mem::size_of::<super::Uniforms>(), 60 * 4);
+        assert_eq!(std::mem::size_of::<super::Uniforms>(), 56 * 4);
     }
 
     #[test]

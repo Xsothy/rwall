@@ -124,8 +124,6 @@ export function pages(snap, ui) {
         { title: 'Overall', items: [
           R(['light', 'amount'], 'Time-of-day colour', 0, 2, 0.05, 1, { unit: '×', help: '0 turns it off. 1 is the normal strength.' }),
           R(['light', 'weather_amount'], 'Weather on the light', 0, 2, 0.05, 1, { unit: '×', help: 'How much clouds, rain and fog change the light.' }),
-          { type: 'seg', path: ['light', 'cloud_shadow_mode'], label: 'Cloud shadows', opts: ['auto', 'on', 'off'], labels: ['Auto', 'On', 'Off'], def: 'auto', help: 'Auto shows moving shadow patches on pictures with little or no sky, and an even dim where sky shows.' },
-          R(['light', 'cloud_shadows'], 'Cloud shadow strength', 0, 2, 0.05, 1, { unit: '×', adv: true, help: 'Follows the real cloud cover: a few patches when partly cloudy, most of the land when very cloudy. Daytime only.' }),
         ]},
         { tabs: 'moment', title: 'Light at', adv: true, tabsList: snap.moments.map((m) => ({ id: m.name, name: nice(m.name), swatch: m.tint })), current: moment.name,
           items: [

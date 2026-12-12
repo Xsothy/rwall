@@ -101,9 +101,9 @@ const WHY_ICONS = [
 ] as const
 
 const FPS_MODES = [
-  { fps: 15, gpu: 3.6, freePct: 96.4, budgetMs: '66.7 ms', freeMs: '64.3 ms', label: 'Eco' },
-  { fps: 20, gpu: 4.9, freePct: 95.1, budgetMs: '50.0 ms', freeMs: '47.6 ms', label: 'Default' },
-  { fps: 30, gpu: 7.8, freePct: 92.2, budgetMs: '33.3 ms', freeMs: '30.9 ms', label: 'Smooth' },
+  { fps: 15, gpu: 3.4, freePct: 96.6, budgetMs: '66.7 ms', freeMs: '64.4 ms', label: 'Eco' },
+  { fps: 20, gpu: 4.6, freePct: 95.4, budgetMs: '50.0 ms', freeMs: '47.7 ms', label: 'Default' },
+  { fps: 30, gpu: 6.9, freePct: 93.1, budgetMs: '33.3 ms', freeMs: '31.0 ms', label: 'Smooth' },
 ] as const
 
 /**
@@ -196,7 +196,7 @@ function Home() {
                 Runs fine on a low-end PC.
               </Heading>
             </div>
-            <p className="light-measured mono-num">AMD Radeon iGPU · 1080p · {fpsMode.fps} fps</p>
+            <p className="light-measured mono-num">Ryzen 5 4600H Radeon iGPU · 1080p · {fpsMode.fps} fps</p>
           </div>
 
           {/* 4 Radial SVG Hardware Meters (no pipeline repetition with hero) */}
@@ -214,7 +214,7 @@ function Home() {
                 </text>
               </svg>
               <b>GPU</b>
-              <small className="mono-num">2.4 ms / frame</small>
+              <small className="mono-num">2.3 ms / frame</small>
             </li>
             <li>
               <svg className="gauge-svg" viewBox="0 0 96 56" aria-hidden="true">
@@ -280,7 +280,7 @@ function Home() {
             <div className="budget-sub">
               <span className="ft-key">
                 <i className="ft-dot used" aria-hidden="true" />
-                RWall draw: <b className="mono-num">2.4 ms</b>
+                RWall draw: <b className="mono-num">2.3 ms</b>
               </span>
               <span className="sep" aria-hidden="true">·</span>
               <span className="ft-key">

@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "version": "0.10.1",
-  "date": "2026-12-05",
-  "title": "🖼️ RWall 0.10.1 — Widgets with pictures, and quieter small updates",
+  "version": "0.10.2",
+  "date": "2026-12-10",
+  "title": "⚡ RWall 0.10.2 — Much lighter on your graphics chip",
   "notes": [
-    "Widgets can show a picture from their feed: the Savings widget now shows the same tree as the app",
-    "A widget can open its page in your browser: the Savings widget has a View tree button",
-    "Skip small updates: RWall can stay quiet about 0.0.x fixes, and you can turn them back on in Settings → Updates"
+    "RWall uses about 40 % less of the graphics chip than 0.10.1: on a laptop with two screens at 15 fps it went from about 12 % to about 7.5 %.",
+    "Two screens of the same size now draw the scene once and show it on both.",
+    "Rain on the ponds costs less: each water pixel checks fewer raindrops, and it looks exactly the same."
   ],
   "tips": [
-    "Update the **Savings** widget in **Settings → Widgets** to see your tree as the app shows it.",
-    "Don’t want to hear about every small fix? Press **Skip small updates** when RWall offers one, or turn off **Tell me about small updates** on the **Updates** page."
+    "Open **Settings → Performance** and switch on **Pause when windows cover the desktop**: RWall stops drawing while your windows hide the wallpaper.",
+    "Want it lighter still? Set the **Frame rate** in **Settings → Performance** to 15 fps."
   ],
-  "release_url": "https://rwall.lorsothy.app/releases/0.10.1",
-  "installer_url": "https://s3.lorsothy.app/rwall/installers/rwall-setup-0.10.1.exe",
-  "size": 19822890,
-  "sha256": "9f599699242d9e1ef130019bf853f575c38b5d2f2b856edceda749a1f07bd7df",
+  "release_url": "https://rwall.lorsothy.app/releases/0.10.2",
+  "installer_url": "https://s3.lorsothy.app/rwall/installers/rwall-setup-0.10.2.exe",
+  "size": 19821053,
+  "sha256": "94ed95fea56a003267e4154522a1fce1851f4f586c754ccdb16a98dde695fe20",
   "patch": {
-    "url": "https://s3.lorsothy.app/rwall/installers/rwall-update-0.10.1.exe",
-    "size": 12021945,
-    "sha256": "2858ff93144fdd5492035a115c79293a9a1d2699be7eedae66b690bb3ce0781e",
+    "url": "https://s3.lorsothy.app/rwall/installers/rwall-update-0.10.2.exe",
+    "size": 12019629,
+    "sha256": "ca84a4efc9352291ba3afaefe4f70c2a9361cc3e06b332d2c51b2bbfa9110833",
     "from": "0.9.4"
   }
 }

@@ -32,9 +32,9 @@ const MASK_CHANNELS = [
 ] as const
 
 const FPS_SCALE = [
-  { fps: '15 fps', gpu: '3.6%', pct: 36 },
-  { fps: '20 fps', gpu: '4.9%', pct: 49 },
-  { fps: '30 fps', gpu: '7.8%', pct: 78 },
+  { fps: '15 fps', gpu: '3.4%', pct: 34 },
+  { fps: '20 fps', gpu: '4.6%', pct: 46 },
+  { fps: '30 fps', gpu: '6.9%', pct: 69 },
 ] as const
 
 /** One feature on the features page (/features#<slug>): media, icon header, visual spec strip, and folded walkthrough. */

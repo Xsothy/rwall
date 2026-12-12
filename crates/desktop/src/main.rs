@@ -238,13 +238,6 @@ fn load_image(path: &Path, max: u32) -> Option<image::DynamicImage> {
 }
 
 impl App {
-    /// Which pictures show sky (1) for automatic cloud shadows: from the scene's horizon
-    /// setting, or found in each picture.
-    fn sky_in_pictures(&self) -> [f32; 4] {
-        let h = self.settings.images.horizon.map_or(self.sky_horizon, |h| [h; 4]);
-        h.map(|h| (h > 0.05) as u8 as f32)
-    }
-
     /// Frames per second: `fps`, or with `[performance] smart_fps` 20 for slow looks and the
     /// full rate only where it shows (falling rain and snow, lightning, strong wind).
     fn frame_rate(&self) -> u32 {
@@ -1283,7 +1276,7 @@ impl ApplicationHandler for App {
             }
             self.tick_plugins(now);
             let (rise, set) = self.sun();
-            let (w, g) = grade::light(self.shown_time, rise, set, (self.settings.images.dawn_minutes, self.settings.images.dusk_minutes), &self.settings.light, self.eff_weather.as_ref(), self.own_light, self.sky_in_pictures());
+            let (w, g) = grade::light(self.shown_time, rise, set, (self.settings.images.dawn_minutes, self.settings.images.dusk_minutes), &self.settings.light, self.eff_weather.as_ref(), self.own_light);
             let mut render_ok = true;
             if let Some(gpu) = self.gpu.as_mut() {
                 for (slot, v) in &self.videos {

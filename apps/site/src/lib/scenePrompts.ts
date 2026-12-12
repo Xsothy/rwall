@@ -54,7 +54,7 @@ export const PERSPECTIVE_OPTIONS: { id: PromptPerspective; label: string; phrase
     id: 'top-down-iso',
     label: 'Top-down isometric',
     phrase: 'seen from a high top-down isometric angle',
-    note: 'Best for cloud shadows and auto-perspective water',
+    note: 'Best for auto-perspective water',
   },
   {
     id: 'one-point',

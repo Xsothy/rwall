@@ -1,4 +1,4 @@
-//! Where the sky is in a picture, so cloud shadows fall on the land but never on the sky.
+//! Where the sky is in a picture, so the water's perspective starts where the land does.
 //! Sky is the smooth (low-texture) area joined to the top edge: blue day skies, sunrise and
 //! sunset gradients and night skies all are; trees, rocks and ground are textured. A picture
 //! seen from above has no sky touching the top, so it gets none.
@@ -80,7 +80,7 @@ pub fn mask(img: &RgbaImage) -> image::GrayImage {
 
 /// Where the sky ends, as a share of the picture's height from the top (0 = no sky). Taken
 /// from the open sky found by `mask`, a little below most of it, so the lower sky, the
-/// horizon glow and distant clouds above that line get no cloud shadows either.
+/// horizon glow and distant clouds count as sky too.
 pub fn horizon(m: &image::GrayImage) -> f32 {
     let (w, h) = (m.width(), m.height());
     let mut lows: Vec<f32> = (0..w)

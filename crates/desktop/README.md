@@ -33,7 +33,8 @@ browser preview: `config` (wallpaper.toml, presets, template), `grade`, `sky`, `
 
 ## Performance
 
-Measured on a laptop with AMD Radeon integrated graphics at 1920×1080 and 20 fps:
+Measured on a laptop with an AMD Ryzen 5 4600H (built-in Radeon graphics), one 1920×1080 screen at 20 fps,
+plugged in (2026-12-09; one frame = 2.3 ms of GPU):
 
 | | rwall |
 |---|---|
@@ -64,7 +65,18 @@ measured on this laptop (AMD Radeon integrated, 1920×1080, one frame = 2.4 ms o
 
 The log notes the frame rate whenever it changes (`frame rate: 20 fps`).
 
-**Frame rate (`fps`) is what drives GPU use**: 30 fps ≈ 7.8 %, 20 fps ≈ 4.9 %, 15 fps ≈ 3.6 %.
+**Frame rate (`fps`) is what drives GPU use**: 30 fps ≈ 6.9 %, 20 fps ≈ 4.6 %, 15 fps ≈ 3.4 %.
+
+**Two screens** of the same size draw the scene once and show it on both, but each screen
+still costs its own copy and present. Measured with two 1080p screens (live weather, the Canal
+market district scene, plugged in): 30 fps ≈ 12.8 %, 20 fps ≈ 9.4 %, 15 fps ≈ 7.3 % of the
+integrated GPU, plus a similar share of the discrete GPU (here a GTX 1650 Ti) when it drives the
+second screen. A live check on 2026-12-09 at 15 fps gave 7.4–7.6 % (release 0.10.1: 12.0–12.5 %;
+0.6.0: 10.4 %). With `pause_when_covered` on, it is 0 % while maximized windows hide the desktop. **On
+battery** Windows slows the GPU down, so the same work reads about twice as high.
+
+Rain on the ponds is the costliest effect (each water pixel checks the drops of the 4 patches
+nearest it); with water, trees and wind gusts all switched off a frame is only ~5 % cheaper.
 Rendering at lower resolution (`render_scale`) doesn't help at 1080p.
 
 ## Install
@@ -328,33 +340,22 @@ local = 60             #    0..100  0 = judge each pixel alone, 100 = by its sur
 night = 30             #    0..100  strength at night, in %
 ```
 
-**Cloud shadows: automatic per picture** (`[light] cloud_shadow_mode = "auto"`, or `on` / `off`):
-
-- **Pictures with little or no sky** (seen from above, like the cottage) get **moving
-  cloud-shadow patches**. Soft patches drift with the wind, cover more of the land the cloudier
-  it is, and merge into an even dim under full overcast. On top of that comes a light overall
-  dim (cloudy `-5 / -30`, rain `-12 / -85`, storm `-18 / -95`, shadows / highlights).
-- **Pictures with sky** get **no patches**, because a shadow in the sky looks wrong. They get a
-  stronger, even dim instead (cloudy `-15 / -90`, rain `-25 / -100`, storm `-35 / -100`), so
-  the overall darkness is about the same.
-
 When a picture loads, rwall finds its open sky (the smooth area joined to the top edge) and
-the horizon below it. A scene can mix both kinds, and the switch blends smoothly between its
+the horizon below it, which sets the water's perspective for each of the scene's
 pictures. If the line is off for a scene, move it with **Sky ends at** on the Pictures page
 (`horizon = 40` in `[scenes.<name>]`, % from the top). Fog `0 / -30`, snow `10 / 0`. Colour is
 kept: weather greys it only a little (rain −8 %, storm −12 %, half that at night), so the scene
 stays colourful and warm windows keep their glow.
 
 The AI prompts on the Pictures page (and `prompts\100-prompts.txt`) ask for a **high top-down
-angle with no sky or horizon**, the kind of picture where the moving cloud shadows look best.
+angle with no sky or horizon**.
 
 Measured on the cottage day picture (average brightness 0–255 / colour), with the
-`fireflies` base preset. Patches and an even dim come out about equally dark:
+`fireflies` base preset:
 
 | | Clear | Cloudy 45 % | Cloudy 90 % | Rain | Storm | Fog |
 |---|---|---|---|---|---|---|
-| with patches (no sky) | 90 / 26 | 79 / 23 | 71 / 20 | 72 / 19 | 62 / 14 | 95 / 15 (grey mist) |
-| even (with sky) | 90 / 26 | 79 / 23 | 69 / 20 | 71 / 18 | 60 / 14 | 95 / 15 |
+| brightness / colour | 90 / 26 | 79 / 23 | 69 / 20 | 71 / 18 | 60 / 14 | 95 / 15 |
 
 At night all of it is gentler (30 % strength), because the night picture is already dark.
 

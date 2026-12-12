@@ -13,7 +13,7 @@
 
 #ifndef TEST
 #define AppName "rwall"
-#define AppVersion "0.10.1"
+#define AppVersion "0.10.2"
 #define Root ".."
 #define AppId "{{6C2D1B6E-6A43-4C1E-9E5A-1F0B7E2C4A11}"
 ; [Code] strings are not unescaped like [Setup] values, so the key name has a single brace.

@@ -13,6 +13,36 @@ import type { Release } from './types'
 
 export const releases: Release[] = [
   {
+    version: '0.10.2',
+    date: '2026-12-10',
+    title: '⚡ RWall 0.10.2 — Much lighter on your graphics chip',
+    file: 'rwall-setup-0.10.2.exe',
+    sizeBytes: 19821053,
+    sha256: '94ed95fea56a003267e4154522a1fce1851f4f586c754ccdb16a98dde695fe20',
+    patch: { file: 'rwall-update-0.10.2.exe', sizeBytes: 12019629, sha256: 'ca84a4efc9352291ba3afaefe4f70c2a9361cc3e06b332d2c51b2bbfa9110833', from: '0.9.4' },
+    kickstart: [
+      'Open **Settings → Performance** and switch on **Pause when windows cover the desktop**: RWall stops drawing while your windows hide the wallpaper.',
+      'Want it lighter still? Set the **Frame rate** in **Settings → Performance** to 15 fps.',
+    ],
+    sections: [
+      {
+        heading: '⚡ Faster',
+        items: [
+          'RWall uses about 40 % less of the graphics chip than 0.10.1: on a laptop with two screens at 15 fps it went from about 12 % to about 7.5 %.',
+          'Two screens of the same size now draw the scene once and show it on both.',
+          'Rain on the ponds costs less: each water pixel checks fewer raindrops, and it looks exactly the same.',
+          '**Pause when windows cover the desktop** works again: 0 % of the graphics chip while maximized windows hide the wallpaper.',
+        ],
+      },
+      {
+        heading: '🧹 Removed',
+        items: [
+          'Cloud shadows are gone. They cost graphics-chip time on every frame for a small effect. Clouds still dim and cool the light as before.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.10.1',
     date: '2026-12-05',
     title: '🖼️ RWall 0.10.1 — Widgets with pictures, and quieter small updates',

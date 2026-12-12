@@ -113,9 +113,8 @@ pub fn run(cfg_path: &Path, args: &[String]) -> Result<PathBuf, String> {
     let own_light: [f32; 4] = std::array::from_fn(|i| pics[i].as_ref().map_or(0.0, |p| grade::picture_light(p, i)));
     let found: [f32; 4] = std::array::from_fn(|i| pics[i].as_ref().map_or(0.0, |p| sky::horizon(&sky::mask(p))));
     let horizon = im.horizon.map_or(found, |h| [h; 4]);
-    let sky_in = horizon.map(|h| (h > 0.05) as u8 as f32);
     // the light for the time and weather: picture weights and colour grade (main.rs, every frame)
-    let (weights, grade) = grade::light(shown, rise, set, (im.dawn_minutes, im.dusk_minutes), &settings.light, wx.as_ref(), own_light, sky_in);
+    let (weights, grade) = grade::light(shown, rise, set, (im.dawn_minutes, im.dusk_minutes), &settings.light, wx.as_ref(), own_light);
     eprintln!(
         "time {:02}:{:02}, weather {}, wind {:.2}, particles {}",
         (shown / 60.0) as u32, (shown % 60.0) as u32,

@@ -290,8 +290,8 @@ pub fn delete_scene(doc: &mut DocumentMut, name: &str) {
 pub const DEFAULT_IDEA: &str = "a cosy cottage in a forest clearing with two small ponds, a stone path and a little waterfall";
 
 /// The four parts of the day: what changes in the light, for an image generator. Described
-/// as light on the ground, not as a sky: the pictures are seen from above with no sky, which
-/// looks best with the moving cloud shadows (and a generator asked for a sky adds one).
+/// as light on the ground, not as a sky: the pictures are seen from above with no sky
+/// (a generator asked for a sky adds one).
 pub const TIMES: [&str; 4] = [
     "at bright midday: warm natural sunlight from high above, vivid colours, crisp short shadows, clean unobstructed water surface, well-separated tree crowns, and sharp architectural and foliage edges",
     "at dawn: low, soft rose-gold and peach sunrise light from the side casting long gentle cool-violet shadows, subtle warm shimmer on the water surface, and soft pale-gold morning glow while keeping all architectural details and foliage crisp. Do not obscure structures with thick fog, and do not add characters or particles",
