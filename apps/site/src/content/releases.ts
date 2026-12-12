@@ -17,9 +17,9 @@ export const releases: Release[] = [
     date: '2026-12-12',
     title: '🖥️ RWall 0.10.3 — Draw on the processor when the graphics chip can’t',
     file: 'rwall-setup-0.10.3.exe',
-    sizeBytes: 0,
-    sha256: '',
-    patch: { file: 'rwall-update-0.10.3.exe', sizeBytes: 0, sha256: '', from: '0.9.4' },
+    sizeBytes: 19825710,
+    sha256: '1b8f4c2f406e54e0527bf702762d0c6260c4312e5ec376f041decf53580b9f19',
+    patch: { file: 'rwall-update-0.10.3.exe', sizeBytes: 12024766, sha256: 'fb13e062c8cd85493e3aa5b8bc2c5e78981c0c095b8e6f1524e40f7da7c086b8', from: '0.9.4' },
     kickstart: [
       'Wallpaper black, or the graphics chip too weak? Open **Settings → Performance** and set **Draw with** to **Processor**.',
       'On the processor, RWall keeps the frame rate at 15 fps. Change it with **Frame rate on the processor** in **Settings → Performance**.',
