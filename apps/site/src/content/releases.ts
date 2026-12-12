@@ -13,6 +13,29 @@ import type { Release } from './types'
 
 export const releases: Release[] = [
   {
+    version: '0.10.3',
+    date: '2026-12-12',
+    title: '🖥️ RWall 0.10.3 — Draw on the processor when the graphics chip can’t',
+    file: 'rwall-setup-0.10.3.exe',
+    sizeBytes: 0,
+    sha256: '',
+    patch: { file: 'rwall-update-0.10.3.exe', sizeBytes: 0, sha256: '', from: '0.9.4' },
+    kickstart: [
+      'Wallpaper black, or the graphics chip too weak? Open **Settings → Performance** and set **Draw with** to **Processor**.',
+      'On the processor, RWall keeps the frame rate at 15 fps. Change it with **Frame rate on the processor** in **Settings → Performance**.',
+    ],
+    sections: [
+      {
+        heading: '✨ New',
+        items: [
+          'RWall can draw on the processor instead of the graphics chip: **Draw with → Processor** in **Settings → Performance**. For weak graphics chips, broken drivers, or a wallpaper that stays black.',
+          'If the graphics chip won’t start, RWall now draws on the processor by itself instead of showing nothing.',
+          'While drawing on the processor, the frame rate stays at 15 fps or lower, so the computer stays responsive.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.10.2',
     date: '2026-12-10',
     title: '⚡ RWall 0.10.2 — Much lighter on your graphics chip',
