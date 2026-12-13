@@ -270,8 +270,8 @@ export function pages(snap, ui) {
           R(['render_scale'], 'Render scale', 0.25, 1, 0.05, 1, { unit: '×', adv: true, help: 'Below 1 draws fewer pixels and stretches them. Only helps on 4K screens or weak GPUs.' }),
         ]},
         { title: 'Drawing with', items: [
-          { type: 'seg', path: ['renderer'], label: 'Draw with', opts: ['gpu', 'cpu'], labels: ['Graphics chip', 'Processor'], def: 'gpu', help: 'Use the processor when the graphics chip is weak, its driver is broken, or the wallpaper stays black. RWall restarts to switch, and uses the processor by itself if the graphics chip won’t start.' },
-          I(['cpu_fps'], 'Frame rate on the processor', 5, 30, 15, { unit: 'fps', adv: true, help: 'While drawing on the processor, the frame rate stays at or below this. 10–15 keeps it light.' }),
+          { type: 'seg', path: ['renderer'], label: 'Draw with', opts: ['gpu', 'cpu'], labels: ['Graphics chip', 'Processor'], def: 'gpu', help: 'Use the processor when the graphics chip is weak, its driver is broken, or the wallpaper stays black. It draws at half size there and at most 10 fps; a lower Render scale lightens it further. RWall restarts to switch, and uses the processor by itself if the graphics chip won’t start.' },
+          I(['cpu_fps'], 'Frame rate on the processor', 5, 30, 10, { unit: 'fps', adv: true, help: 'While drawing on the processor, the frame rate stays at or below this, and the scene is drawn at half size. 10 keeps it light; every 5 fps more costs about half as much again.' }),
         ]},
         { title: 'Savings', items: [
           { type: 'switch', path: ['pause_on_fullscreen'], label: 'Pause behind fullscreen apps', def: true, help: 'Stops drawing while a game or video is fullscreen.' },

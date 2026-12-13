@@ -1138,12 +1138,12 @@ fn renderer(ui: &mut egui::Ui, f: &mut Form) {
     ui.indent("renderer", |ui| {
         ui.label(egui::RichText::new(
             "Use the processor when the graphics chip is weak, its driver is broken, or the wallpaper \
-             stays black. It costs more of the processor, so the frame rate is kept low. RWall restarts \
+             stays black. It costs more of the processor, so the scene is drawn at half size and at most 10 fps; a lower Render scale lightens it further. RWall restarts \
              to switch, and falls back to the processor by itself if the graphics chip won't start.").weak());
     });
     if pick == "cpu" {
         grid(ui, "perf-cpu", |ui| {
-            f.int(ui, "Frame rate on the processor", &["cpu_fps"], 5..=30, 15, "While drawing on the processor, the frame rate stays at or below this. 10\u{2013}15 keeps it light.");
+            f.int(ui, "Frame rate on the processor", &["cpu_fps"], 5..=30, 10, "While drawing on the processor, the frame rate stays at or below this, and the scene is drawn at half size. 10 keeps it light.");
         });
     }
     ui.add_space(8.0);

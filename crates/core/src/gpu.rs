@@ -455,8 +455,10 @@ impl<W> Gpu<W> {
     }
 
     /// Fraction of screen resolution to render at (0.25..=1). 1 = native, no upscale pass.
+    /// On the processor at most 0.5: a full-size frame there costs ~4× as much and can take the
+    /// whole processor at 15 fps.
     pub fn set_scale(&mut self, scale: f32) {
-        let scale = scale.clamp(0.25, 1.0);
+        let scale = scale.clamp(0.25, if self.on_cpu() { 0.5 } else { 1.0 });
         if scale == self.scale {
             return;
         }

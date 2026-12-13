@@ -389,7 +389,7 @@ image = ''
 fps = 30                     # biggest GPU lever: 30 -> 20 cuts usage ~40%. 15-20 is smooth for slow effects
 render_scale = 1.0           # <1 renders fewer pixels then upscales. Only helps on slow GPUs / 4K screens; fps matters more
 renderer = "gpu"             # gpu = the graphics chip; cpu = draw on the processor (for weak or broken graphics chips)
-cpu_fps = 15                 # while drawing on the processor, the frame rate stays at or below this
+cpu_fps = 10                 # while drawing on the processor (at half size), the frame rate stays at or below this
 pause_on_fullscreen = true   # stop rendering while a game/video is fullscreen
 
 # Optional base preset: calm, snowfall, rain, fireflies, bokeh, underwater,
@@ -754,7 +754,7 @@ pub fn load_str(text: &str, dir: &Path, weather: Option<&WeatherNow>) -> Result<
         fps: root.get("fps").and_then(|v| v.as_integer()).unwrap_or(30).clamp(1, 240) as u32,
         render_scale: root.get("render_scale").and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).unwrap_or(1.0) as f32,
         renderer: renderer(root.get("renderer").and_then(|v| v.as_str())),
-        cpu_fps: root.get("cpu_fps").and_then(|v| v.as_integer()).unwrap_or(15).clamp(1, 240) as u32,
+        cpu_fps: root.get("cpu_fps").and_then(|v| v.as_integer()).unwrap_or(10).clamp(1, 240) as u32,
         pause_on_fullscreen: root.get("pause_on_fullscreen").and_then(|v| v.as_bool()).unwrap_or(true),
         effects,
         weather: weather_cfg,
@@ -798,7 +798,7 @@ fn find_samples(cfg_dir: &Path) -> Option<PathBuf> {
 }
 
 pub fn load_defaults() -> Settings {
-    Settings { image: None, fps: 30, render_scale: 1.0, renderer: "gpu".into(), cpu_fps: 15, pause_on_fullscreen: true, effects: Effects::default(), weather: WeatherCfg::default(),
+    Settings { image: None, fps: 30, render_scale: 1.0, renderer: "gpu".into(), cpu_fps: 10, pause_on_fullscreen: true, effects: Effects::default(), weather: WeatherCfg::default(),
         images: ImagesCfg { night: None, horizon: None, dawn: None, day: None, dusk: None, mask: None, mode: "auto".into(), timelapse: 0.0, dawn_minutes: 60.0, dusk_minutes: 60.0 },
         light: LightCfg { amount: 1.0, weather_amount: 1.0, overrides: toml::Table::new(), tone: toml::Table::new() },
         widget: WidgetCfg { enabled: false, corner: "top-right".into(), margin: 32.0, scale: 1.0, monitor: 0, collapsed: false },
@@ -872,7 +872,7 @@ mod renderer_tests {
     #[test]
     fn old_files_draw_on_the_graphics_chip() {
         let s = load("old", "fps = 20\n");
-        assert_eq!((s.renderer.as_str(), s.cpu_fps), ("gpu", 15));
+        assert_eq!((s.renderer.as_str(), s.cpu_fps), ("gpu", 10));
         assert_eq!(super::load_defaults().renderer, "gpu");
     }
 
