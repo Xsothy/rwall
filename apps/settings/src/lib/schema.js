@@ -219,6 +219,16 @@ export function pages(snap, ui) {
         ]},
       ]},
 
+    { id: 'notes', name: 'Notes', icon: 'notes',
+      intro: 'Movable, resizable sticky notes on the desktop with normal text and todo lists. Press Ctrl+Alt+N or click + on any note to create a new one.',
+      groups: [
+        { title: 'Notes', items: [
+          { type: 'switch', path: ['notes', 'enabled'], label: 'Show notes on desktop', def: false, help: 'Show your sticky notes on the desktop. You can drag them around, resize from the bottom-right corner, and check off todos directly.' },
+          R(['notes', 'scale'], 'Size', 0.5, 3, 0.05, 1, { unit: '×', adv: true, help: 'Overall scale for all notes on top of the screen’s DPI.' }),
+        ]},
+        { custom: 'notes' },
+      ]},
+
     { id: 'piano', name: 'Piano', icon: 'piano',
       intro: 'The keyboard at the bottom of the screen (Ctrl+Alt+P), with real recorded notes. It’s an add-on: get it from Get more → Widgets.',
       groups: [
@@ -245,6 +255,12 @@ export function pages(snap, ui) {
       groups: [
         { title: 'Add widgets', custom: 'widgetImport', items: [],
           note: 'Import a widget folder (with its widget.toml) or a .zip of one. Importing one that is already there updates it.' },
+        { title: 'Notes', custom: 'notesCard',
+          note: 'Movable, resizable sticky notes with normal text and todo lists · built-in',
+          items: [
+            { type: 'switch', path: ['notes', 'enabled'], label: 'Show it', def: false },
+            R(['notes', 'scale'], 'Size', 0.5, 3, 0.05, 1, { unit: '×' }),
+          ] },
         ...(snap.plugins || []).filter((p) => !p.error).map((p) => ({
           title: p.name,
           custom: 'widgetRemove', widgetId: p.id,
@@ -304,7 +320,7 @@ export const MENU = [
   { id: 'pictures', name: 'Pictures', icon: 'pictures', pages: ['pictures'] },
   { id: 'look', name: 'Look', icon: 'effects', pages: ['effects', 'light', 'looks'] },
   { id: 'weather', name: 'Weather', icon: 'weather', pages: ['weather', 'bad', 'sound'] },
-  { id: 'widgets', name: 'Widgets', icon: 'widgets', pages: ['widgets', 'widget', 'piano'] },
+  { id: 'widgets', name: 'Widgets', icon: 'widgets', pages: ['widgets', 'widget', 'notes', 'piano'] },
   { id: 'getmore', name: 'Get more', icon: 'getmore', pages: ['getmore'] },
   { id: 'about', name: 'About', icon: 'about', pages: ['updates', 'whatsnew', 'perf'] },
 ];

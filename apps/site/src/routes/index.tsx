@@ -600,7 +600,7 @@ function Home() {
             </span>
             <span className="kicker-meta mono-num">Sandboxed add-ons</span>
             <b className="more-title">Desktop widgets</b>
-            <span className="more-text">Clock, Piano &amp; custom WASM widgets.</span>
+            <span className="more-text">Clock, Notes, Piano &amp; custom WASM widgets.</span>
             <span className="more-link">
               See widgets <span className="arrow" aria-hidden="true">→</span>
             </span>

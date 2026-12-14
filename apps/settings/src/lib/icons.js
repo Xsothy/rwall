@@ -9,6 +9,7 @@ export const ICON = {
   light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>',
   bad: '<path d="M7 15h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 8a3.5 3.5 0 0 0 1 7z"/><path d="m11 17-2 4M15 17l-2 4"/>',
   widget: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="12" y="6" width="6" height="4" rx="1"/>',
+  notes: '<path d="M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M15 20v-5h5"/><path d="M8 9h8M8 13h5"/>',
   widgets: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><path d="M17 13v8M13 17h8"/>',
   piano: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M8 5v9M13 5v9M18 5v9M8 14v5M13 14v5"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',

@@ -10,6 +10,8 @@ mod doc;
 use rwall_core::gpu;
 mod nettime;
 use rwall_core::grade;
+mod note_editor;
+mod notes;
 mod piano;
 mod plugins;
 mod settings;
@@ -148,6 +150,16 @@ struct App {
     /// widgets that failed (logged once), and the exact files that failed
     plugin_errors: Vec<String>,
     plugin_failed: Vec<(PathBuf, Option<SystemTime>)>,
+    // sticky notes (notes.rs, stored in notes.json next to wallpaper.toml)
+    notes_file: notes::NotesFile,
+    notes_mtime: Option<SystemTime>,
+    notes_check: Instant,
+    note_runs: Vec<NoteRun>,
+    note_drag: Option<NoteDrag>,
+    note_last_click: Option<(u64, Instant)>,
+    nkey_was_down: bool,
+    notes_dirty: bool,
+    notes_overlay_count: usize,
     /// screens whose desktop is hidden behind windows ([performance] pause_when_covered)
     covered: Vec<bool>,
     /// last frame rate written to the log
@@ -414,6 +426,7 @@ impl App {
         self.sync_images();
         self.sync_weather();
         self.sync_plugins();
+        self.sync_notes();
     }
 
     /// Apply `[piano]`: range and volume always, `open` and `sheet` only when edited.
@@ -603,8 +616,17 @@ impl App {
             self.piano.set_open(!self.piano.open);
         }
         self.pkey_was_down = hot_p;
+        let hot_n = desktop::ctrl_alt(b'N' as u16);
+        if hot_n && !self.nkey_was_down && self.settings.notes.enabled {
+            self.create_new_note(None);
+        }
+        self.nkey_was_down = hot_n;
 
         let down = desktop::left_button_down();
+        if self.poll_notes_mouse(down) {
+            self.mouse_was_down = down;
+            return;
+        }
         if self.poll_plugin_mouse(down) {
             self.mouse_was_down = down;
             return;
@@ -895,10 +917,12 @@ impl App {
         self.plugin_drag = None;
         // overlays follow the list order: redraw all of them in their new slots
         if let Some(gpu) = self.gpu.as_mut() {
-            for slot in FIRST_PLUGIN_OVERLAY..FIRST_PLUGIN_OVERLAY + self.plugins.len() + old.len() + 1 {
+            for slot in FIRST_PLUGIN_OVERLAY..FIRST_PLUGIN_OVERLAY + self.plugins.len() + old.len() + self.notes_overlay_count + 1 {
                 gpu.clear_overlay(slot);
             }
         }
+        self.notes_overlay_count = 0;
+        self.notes_dirty = true;
         for r in &mut self.plugins {
             r.next = Instant::now();
         }
@@ -953,10 +977,12 @@ impl App {
         self.plugin_failed.push(r.module.clone());
         self.plugin_drag = None;
         if let Some(gpu) = self.gpu.as_mut() {
-            for slot in FIRST_PLUGIN_OVERLAY + i..FIRST_PLUGIN_OVERLAY + self.plugins.len() + 1 {
+            for slot in FIRST_PLUGIN_OVERLAY + i..FIRST_PLUGIN_OVERLAY + self.plugins.len() + self.notes_overlay_count + 2 {
                 gpu.clear_overlay(slot);
             }
         }
+        self.notes_overlay_count = 0;
+        self.notes_dirty = true;
         for r in &mut self.plugins[i..] {
             r.next = Instant::now();
         }
@@ -1062,6 +1088,315 @@ impl App {
     }
 }
 
+/// One rendered sticky note on the desktop.
+struct NoteRun {
+    id: u64,
+    pos: (f32, f32),
+    img: image::RgbaImage,
+    s: f32,
+    hits: Vec<ScreenHit<notes::HitKind>>,
+}
+
+/// Active mouse drag on a sticky note.
+enum NoteDrag {
+    Move { idx: usize, grab_x: f32, grab_y: f32 },
+    Resize { idx: usize, start_mx: f32, start_my: f32, start_w: f32, start_h: f32, scale: f32 },
+}
+
+impl App {
+    fn first_note_overlay(&self) -> usize {
+        FIRST_PLUGIN_OVERLAY + self.plugins.len()
+    }
+
+    fn clear_note_overlays(&mut self) {
+        let base = self.first_note_overlay();
+        if let Some(gpu) = self.gpu.as_mut() {
+            for slot in base..base + self.notes_overlay_count {
+                gpu.clear_overlay(slot);
+            }
+        }
+        self.notes_overlay_count = 0;
+        self.note_runs.clear();
+    }
+
+    /// Load `notes.json` and schedule a redraw whenever `[notes] enabled` or the file changes.
+    fn sync_notes(&mut self) {
+        if !self.settings.notes.enabled || self.gpu.is_none() || self.monitors.is_empty() {
+            self.note_drag = None;
+            self.clear_note_overlays();
+            return;
+        }
+        let p = notes::path(&self.cfg_path);
+        let existed = p.exists();
+        match notes::load(&p) {
+            Ok(mut file) => {
+                // First time enabling notes: create a helpful starter note so something appears right away
+                if !existed && file.notes.is_empty() {
+                    let (x, y) = self.default_note_pos();
+                    file.add_starter(x, y);
+                    if let Err(e) = notes::save(&p, &file) {
+                        log(&format!("notes: {e}"));
+                    }
+                }
+                self.notes_file = file;
+                self.notes_mtime = mtime(&p);
+                self.notes_dirty = true;
+            }
+            Err(e) => log(&format!("notes: {e}")),
+        }
+    }
+
+    fn default_note_pos(&self) -> (f32, f32) {
+        if self.monitors.is_empty() {
+            return (64.0, 64.0);
+        }
+        let m = &self.monitors[0];
+        let (l, t, _, _) = desktop::work_area(m.x + m.w as i32 / 2, m.y + m.h as i32 / 2);
+        let n = self.notes_file.notes.len() as f32;
+        (l as f32 + (48.0 + 28.0 * n) * m.dpi, t as f32 + (48.0 + 28.0 * n) * m.dpi)
+    }
+
+    fn save_notes_file(&mut self) {
+        let p = notes::path(&self.cfg_path);
+        match notes::save(&p, &self.notes_file) {
+            Ok(()) => self.notes_mtime = mtime(&p),
+            Err(e) => log(&format!("notes: {e}")),
+        }
+    }
+
+    fn redraw_all_notes(&mut self) {
+        self.notes_dirty = false;
+        if !self.settings.notes.enabled || self.gpu.is_none() || self.monitors.is_empty() {
+            self.clear_note_overlays();
+            return;
+        }
+        let Some(fonts) = self.shared_fonts() else { return };
+        let base = self.first_note_overlay();
+        let old_count = self.notes_overlay_count;
+        self.note_runs.clear();
+        let scale_cfg = self.settings.notes.scale;
+        for i in 0..self.notes_file.notes.len() {
+            let note = &self.notes_file.notes[i];
+            let idx = self.monitor_at(note.x, note.y);
+            let m = &self.monitors[idx];
+            let s = m.dpi * scale_cfg;
+            let (img, hits) = notes::draw(&fonts, note, s);
+            let (nx, ny) = (note.x.round(), note.y.round());
+            if let Some(gpu) = self.gpu.as_mut() {
+                gpu.set_overlay(base + i, idx, &img, nx - m.x as f32, ny - m.y as f32);
+            }
+            let screen_hits = hits
+                .into_iter()
+                .map(|h| ScreenHit { x: nx + h.x, y: ny + h.y, w: h.w, h: h.h, kind: h.kind })
+                .collect();
+            self.note_runs.push(NoteRun { id: note.id, pos: (nx, ny), img, s, hits: screen_hits });
+        }
+        let new_count = self.note_runs.len();
+        if let Some(gpu) = self.gpu.as_mut() {
+            for slot in base + new_count..base + old_count {
+                gpu.clear_overlay(slot);
+            }
+        }
+        self.notes_overlay_count = new_count;
+    }
+
+    fn redraw_one_note(&mut self, i: usize) {
+        let Some(fonts) = self.shared_fonts() else { return };
+        if i >= self.notes_file.notes.len() || i >= self.note_runs.len() {
+            self.notes_dirty = true;
+            return;
+        }
+        let note = &self.notes_file.notes[i];
+        let idx = self.monitor_at(note.x, note.y);
+        let m = &self.monitors[idx];
+        let s = m.dpi * self.settings.notes.scale;
+        let (img, hits) = notes::draw(&fonts, note, s);
+        let (nx, ny) = (note.x.round(), note.y.round());
+        let base = self.first_note_overlay();
+        if let Some(gpu) = self.gpu.as_mut() {
+            gpu.set_overlay(base + i, idx, &img, nx - m.x as f32, ny - m.y as f32);
+        }
+        let screen_hits = hits
+            .into_iter()
+            .map(|h| ScreenHit { x: nx + h.x, y: ny + h.y, w: h.w, h: h.h, kind: h.kind })
+            .collect();
+        self.note_runs[i] = NoteRun { id: note.id, pos: (nx, ny), img, s, hits: screen_hits };
+    }
+
+    fn place_note(&mut self, i: usize) {
+        if i >= self.notes_file.notes.len() || i >= self.note_runs.len() {
+            return;
+        }
+        let note = &self.notes_file.notes[i];
+        let (nx, ny) = (note.x.round(), note.y.round());
+        let idx = self.monitor_at(nx, ny);
+        let m = &self.monitors[idx];
+        let s = m.dpi * self.settings.notes.scale;
+        if (s - self.note_runs[i].s).abs() > 0.01 {
+            self.redraw_one_note(i);
+            return;
+        }
+        let base = self.first_note_overlay();
+        if let Some(gpu) = self.gpu.as_mut() {
+            gpu.set_overlay(base + i, idx, &self.note_runs[i].img, nx - m.x as f32, ny - m.y as f32);
+        }
+        // Shift hit areas by the delta — no re-rasterization needed while dragging
+        let (ox, oy) = self.note_runs[i].pos;
+        let (dx, dy) = (nx - ox, ny - oy);
+        for h in &mut self.note_runs[i].hits {
+            h.x += dx;
+            h.y += dy;
+        }
+        self.note_runs[i].pos = (nx, ny);
+    }
+
+    fn open_note_editor(&self, note_id: u64) {
+        let Ok(exe) = std::env::current_exe() else { return };
+        if let Err(e) = std::process::Command::new(exe)
+            .arg("--edit-note")
+            .arg(note_id.to_string())
+            .arg(&self.cfg_path)
+            .spawn()
+        {
+            log(&format!("note editor: {e}"));
+        }
+    }
+
+    fn create_new_note(&mut self, near: Option<(f32, f32)>) {
+        let (x, y) = near.map(|(x, y)| (x + 28.0, y + 28.0)).unwrap_or_else(|| self.default_note_pos());
+        let id = self.notes_file.add_note(x, y).id;
+        self.save_notes_file();
+        self.redraw_all_notes();
+        self.open_note_editor(id);
+    }
+
+    /// Bring note `i` to the top of the stack (last overlay drawn) and return its new index.
+    fn raise_note(&mut self, i: usize) -> usize {
+        let last = self.notes_file.notes.len().saturating_sub(1);
+        if i < last {
+            let n = self.notes_file.notes.remove(i);
+            self.notes_file.notes.push(n);
+            self.redraw_all_notes();
+            last
+        } else {
+            i
+        }
+    }
+
+    /// Mouse on sticky notes: move, resize, toggle todos, create/edit/delete notes.
+    fn poll_notes_mouse(&mut self, down: bool) -> bool {
+        if !self.settings.notes.enabled {
+            return false;
+        }
+        let (cx, cy) = desktop::cursor();
+        let (fx, fy) = (cx as f32, cy as f32);
+
+        if let Some(drag) = &self.note_drag {
+            match *drag {
+                NoteDrag::Move { idx, grab_x, grab_y } => {
+                    if down && idx < self.notes_file.notes.len() {
+                        let (nx, ny) = (fx - grab_x, fy - grab_y);
+                        if (self.notes_file.notes[idx].x - nx).abs() > 0.5 || (self.notes_file.notes[idx].y - ny).abs() > 0.5 {
+                            self.notes_file.notes[idx].x = nx;
+                            self.notes_file.notes[idx].y = ny;
+                            self.place_note(idx);
+                        }
+                    } else {
+                        self.note_drag = None;
+                        self.save_notes_file();
+                    }
+                    return true;
+                }
+                NoteDrag::Resize { idx, start_mx, start_my, start_w, start_h, scale } => {
+                    if down && idx < self.notes_file.notes.len() {
+                        let nw = (start_w + (fx - start_mx) / scale).clamp(notes::MIN_W, notes::MAX_W).round();
+                        let nh = (start_h + (fy - start_my) / scale).clamp(notes::MIN_H, notes::MAX_H).round();
+                        if (self.notes_file.notes[idx].w - nw).abs() >= 1.0 || (self.notes_file.notes[idx].h - nh).abs() >= 1.0 {
+                            self.notes_file.notes[idx].w = nw;
+                            self.notes_file.notes[idx].h = nh;
+                            self.redraw_one_note(idx);
+                        }
+                    } else {
+                        self.note_drag = None;
+                        self.save_notes_file();
+                    }
+                    return true;
+                }
+            }
+        }
+
+        if !down || self.mouse_was_down || self.dragging || self.piano_drag || self.plugin_drag.is_some() {
+            return false;
+        }
+
+        // Topmost note first
+        let hit = self.note_runs.iter().enumerate().rev().find_map(|(i, run)| {
+            run.hits.iter().find(|h| h.contains(fx, fy)).map(|h| (i, run.id, run.s, h.kind))
+        });
+        let Some((i, note_id, scale, kind)) = hit else { return false };
+        if !desktop::desktop_at(cx, cy) {
+            return false;
+        }
+
+        match kind {
+            notes::HitKind::Move => {
+                let idx = self.raise_note(i);
+                let n = &self.notes_file.notes[idx];
+                self.note_drag = Some(NoteDrag::Move { idx, grab_x: fx - n.x, grab_y: fy - n.y });
+                true
+            }
+            notes::HitKind::Resize => {
+                let idx = self.raise_note(i);
+                let n = &self.notes_file.notes[idx];
+                self.note_drag = Some(NoteDrag::Resize {
+                    idx,
+                    start_mx: fx,
+                    start_my: fy,
+                    start_w: n.w,
+                    start_h: n.h,
+                    scale,
+                });
+                true
+            }
+            notes::HitKind::New => {
+                let pos = self.notes_file.notes.get(i).map(|n| (n.x, n.y));
+                self.create_new_note(pos);
+                true
+            }
+            notes::HitKind::Edit => {
+                self.open_note_editor(note_id);
+                true
+            }
+            notes::HitKind::Delete => {
+                self.notes_file.remove_note(note_id);
+                self.save_notes_file();
+                self.redraw_all_notes();
+                true
+            }
+            notes::HitKind::Todo(todo_idx) => {
+                if self.notes_file.toggle_todo(note_id, todo_idx) {
+                    self.save_notes_file();
+                    self.redraw_one_note(i);
+                }
+                true
+            }
+            notes::HitKind::Body => {
+                let now = Instant::now();
+                let is_double = self
+                    .note_last_click
+                    .is_some_and(|(id, t)| id == note_id && now.duration_since(t) < Duration::from_millis(450));
+                if is_double {
+                    self.note_last_click = None;
+                    self.open_note_editor(note_id);
+                } else {
+                    self.note_last_click = Some((note_id, now));
+                }
+                true
+            }
+        }
+    }
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if self.gpu.is_some() {
@@ -1137,6 +1472,7 @@ impl ApplicationHandler for App {
         self.loaded_images = None;
         self.sync_images();
         self.sync_plugins();
+        self.sync_notes();
         self.shown_time = self.target_time(); // start in the right state, no time-lapse at launch
         if self.settings.images.timelapse > 0.0 {
             self.cfg_lapse = self.settings.images.timelapse;
@@ -1252,8 +1588,16 @@ impl ApplicationHandler for App {
             }
             // parsed fonts hold every glyph (~80 MB); keep them only while the widget is busy
             // (and while the piano is open: it redraws on every note)
-            if self.fonts.is_some() && !self.dragging && !self.piano.open && self.fonts_used.elapsed() > Duration::from_secs(10) {
+            if self.fonts.is_some() && !self.dragging && !self.piano.open && self.note_drag.is_none() && self.fonts_used.elapsed() > Duration::from_secs(10) {
                 self.fonts = None;
+            }
+        }
+        // pick up live edits from the note editor window quickly (~300 ms)
+        if self.settings.notes.enabled && self.note_drag.is_none() && now >= self.notes_check {
+            self.notes_check = now + Duration::from_millis(300);
+            let m = mtime(&notes::path(&self.cfg_path));
+            if m != self.notes_mtime {
+                self.sync_notes();
             }
         }
         // piano: sound must follow the click right away, not wait for the next frame
@@ -1284,6 +1628,9 @@ impl ApplicationHandler for App {
             }
             if self.piano.dirty {
                 self.update_piano();
+            }
+            if self.notes_dirty {
+                self.redraw_all_notes();
             }
             self.tick_plugins(now);
             let (rise, set) = self.sun();
@@ -1460,6 +1807,18 @@ fn main() {
     if !cfg_path.exists() {
         let _ = std::fs::write(&cfg_path, config::TEMPLATE);
     }
+    if let Some(pos) = args.iter().position(|a| a == "--edit-note") {
+        let note_id = args.get(pos + 1).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+        let cfg = args
+            .get(pos + 2)
+            .filter(|a| !a.starts_with("--"))
+            .map(PathBuf::from)
+            .unwrap_or_else(|| std::env::current_exe().map(|p| p.with_file_name("wallpaper.toml")).unwrap_or("wallpaper.toml".into()));
+        if let Err(e) = note_editor::run(cfg, note_id) {
+            log(&format!("note editor: {e}"));
+        }
+        return;
+    }
     if args.iter().any(|a| a == "--settings") {
         let page = settings_page(&args);
         // the Tauri + Svelte settings app when it's installed next to us; `--egui` (or a
@@ -1554,6 +1913,15 @@ fn main() {
         plugin_drag: None,
         plugin_errors: Vec::new(),
         plugin_failed: Vec::new(),
+        notes_file: notes::NotesFile::default(),
+        notes_mtime: None,
+        notes_check: now,
+        note_runs: Vec::new(),
+        note_drag: None,
+        note_last_click: None,
+        nkey_was_down: false,
+        notes_dirty: false,
+        notes_overlay_count: 0,
         widget_dirty: true,
         widget_slot: -1,
         hits: Vec::new(),

@@ -43,12 +43,13 @@ enum Page {
     Light,
     BadWeather,
     Widget,
+    Notes,
     Piano,
     Sound,
     Performance,
 }
 
-const PAGES: [(Page, &str); 11] = [
+const PAGES: [(Page, &str); 12] = [
     (Page::Wallpaper, "Wallpaper"),
     (Page::Pictures, "Pictures"),
     (Page::Effects, "Effects"),
@@ -57,6 +58,7 @@ const PAGES: [(Page, &str); 11] = [
     (Page::Light, "Light & colour"),
     (Page::BadWeather, "Bad weather"),
     (Page::Widget, "Weather widget"),
+    (Page::Notes, "Notes"),
     (Page::Piano, "Piano"),
     (Page::Sound, "Sound"),
     (Page::Performance, "Performance"),
@@ -388,6 +390,7 @@ impl eframe::App for App {
                             Page::Light => page_light(ui, &mut f),
                             Page::BadWeather => page_bad_weather(ui, &mut f),
                             Page::Widget => page_widget(ui, &mut f),
+                            Page::Notes => page_notes(ui, &mut f, &self.path),
                             Page::Piano => page_piano(ui, &mut f),
                             Page::Sound => page_sound(ui, &mut f),
                             Page::Performance => page_performance(ui, &mut f),
@@ -1161,6 +1164,26 @@ fn page_sound(ui: &mut egui::Ui, f: &mut Form) {
         f.float(ui, "Night", &["sound", "night"], 0.0..=1.0, 1.0, "Crickets, and a gecko or an owl now and then.");
         f.float(ui, "Wind", &["sound", "wind"], 0.0..=1.0, 1.0, "Follows the real wind.");
     });
+}
+
+fn page_notes(ui: &mut egui::Ui, f: &mut Form, cfg_path: &Path) {
+    heading(ui, "Notes", "Movable, resizable sticky notes with text and todo lists (Ctrl+Alt+N creates a new note).");
+    grid(ui, "notes", |ui| {
+        f.check(ui, "Show notes on desktop", &["notes", "enabled"], false, "Drag a note's title bar to move it and its bottom-right corner to resize.");
+        f.float(ui, "Size", &["notes", "scale"], 0.5..=3.0, 1.0, "Overall scale on top of the screen's DPI.");
+    });
+    ui.add_space(10.0);
+    if ui.button("+ New note").clicked() {
+        let p = crate::notes::path(cfg_path);
+        if let Ok(mut file) = crate::notes::load(&p) {
+            let offset = (file.notes.len() as f32) * 28.0;
+            let id = file.add_note(64.0 + offset, 64.0 + offset).id;
+            let _ = crate::notes::save(&p, &file);
+            if let Ok(exe) = std::env::current_exe() {
+                let _ = std::process::Command::new(exe).arg("--edit-note").arg(id.to_string()).arg(cfg_path).spawn();
+            }
+        }
+    }
 }
 
 fn page_piano(ui: &mut egui::Ui, f: &mut Form) {

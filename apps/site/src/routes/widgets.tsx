@@ -7,6 +7,8 @@ import { Inline } from '../components/Inline'
 import type { Addon, Widget, WidgetSetting } from '../content/types'
 import {
   addons,
+  builtInWidgets,
+  type BuiltInWidget,
   buildCommands,
   enableToml,
   folderLayout,
@@ -23,7 +25,7 @@ import { seo } from '../lib/seo'
 
 export const Route = createFileRoute('/widgets')({
   head: () =>
-    seo('Widgets', 'RWall widgets: sandboxed add-ons that sit on top of your live wallpaper, as many as you like. Add them in Settings, the widget list (starting with the Clock), and how to make your own.'),
+    seo('Widgets', 'RWall widgets: Notes, Piano, Clock, Savings and custom sandboxed WASM add-ons that sit on top of your live wallpaper. Add them in Settings or make your own.'),
   component: Widgets,
 })
 
@@ -171,8 +173,38 @@ function AddonTile({ a }: { a: Addon }) {
   )
 }
 
+function BuiltInTile({ b }: { b: BuiltInWidget }) {
+  return (
+    <article className="card theme-card spotlight" aria-labelledby={`b-${b.id}`}>
+      <Thumb src={b.thumb} name={b.name} />
+      <div className="theme-body">
+        <p className="meta mono-num">
+          {b.author} · Built-in widget · draggable &amp; resizable
+        </p>
+        <h3 id={`b-${b.id}`}>{b.name}</h3>
+        <p>{b.description}</p>
+        <div className="attach-flow compact" aria-label={`How to enable ${b.name}`}>
+          <span className="attach-node">Settings</span>
+          <span className="attach-sep" aria-hidden="true">→</span>
+          <span className="attach-node">{b.settingsPath}</span>
+          <span className="attach-sep" aria-hidden="true">→</span>
+          <span className="attach-node">{b.shortcut}</span>
+        </div>
+        {b.details.length ? (
+          <details className="tile-more">
+            <summary>How to use</summary>
+            {b.details.map((line, i) => (
+              <p key={i} className="note">{line}</p>
+            ))}
+          </details>
+        ) : null}
+      </div>
+    </article>
+  )
+}
+
 function Widgets() {
-  const count = widgets.length + addons.length
+  const count = builtInWidgets.length + widgets.length + addons.length
   return (
     <div className="wrap page">
       <nav className="crumbs" aria-label="Breadcrumb">
@@ -235,6 +267,11 @@ function Widgets() {
 
       {count ? (
         <div className="grid themes">
+          {builtInWidgets.map((b) => (
+            <div key={b.id} id={`b-${b.id}-card`}>
+              <BuiltInTile b={b} />
+            </div>
+          ))}
           {addons.map((a) => (
             <div key={a.id} id={`a-${a.id}-card`}>
               <AddonTile a={a} />

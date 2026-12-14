@@ -92,6 +92,36 @@ export const addons: Addon[] = [
   },
 ]
 
+export interface BuiltInWidget {
+  id: string
+  name: string
+  description: string
+  author: string
+  thumb: string
+  shortcut: string
+  settingsPath: string
+  details: string[]
+}
+
+/** Built-in widgets shipped inside RWall itself (no extra download needed). */
+export const builtInWidgets: BuiltInWidget[] = [
+  {
+    id: 'notes',
+    name: 'Notes',
+    description:
+      'Movable, resizable sticky notes on your desktop with normal text and interactive todo lists. Create as many notes as you like.',
+    author: 'RWall',
+    thumb: '/media/features/widget-notes.svg',
+    shortcut: 'Ctrl+Alt+N',
+    settingsPath: 'Widgets → Notes',
+    details: [
+      'Enable in Settings → Widgets → Notes (or Settings → Get more → Widgets → Notes) with no extra download.',
+      'Drag a note’s title bar to move it anywhere, and drag the bottom-right corner grip to resize it.',
+      'Click checkboxes directly on the desktop to toggle todos, click + (or press Ctrl+Alt+N) for a new note, and click Edit (or double-click) to edit text, todos and colour.',
+    ],
+  },
+]
+
 /** The RWall version that brought widgets (0.6.0 changelog). */
 export const widgetsSince = '0.6.0'
 

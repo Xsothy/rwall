@@ -232,6 +232,7 @@ pub async fn catalog_load(app: State<'_, App>) -> Result<Value, String> {
     // every picture path the scenes use, so a theme whose scene was deleted can be added again
     let scene_paths = scene_paths(&app.inner.lock().unwrap().doc);
     let piano_on = piano_enabled(&app.inner.lock().unwrap().doc);
+    let notes_on = notes_enabled(&app.inner.lock().unwrap().doc);
     let (cat, thumbs) = tauri::async_runtime::spawn_blocking(move || {
         let cat = packs::fetch_catalog().map_err(|e| load_error(&e))?;
         let all: Vec<&Item> = cat.themes.iter().chain(cat.widgets.iter()).collect();
@@ -260,7 +261,10 @@ pub async fn catalog_load(app: State<'_, App>) -> Result<Value, String> {
     };
     let themes: Vec<Value> = cat.themes.iter().map(&mut card).collect();
     let widgets: Vec<Value> = cat.widgets.iter().map(&mut card).collect();
-    let addons: Vec<Value> = cat.addons.iter().map(&mut card).collect();
+    let mut addons: Vec<Value> = cat.addons.iter().map(&mut card).collect();
+    if !addons.iter().any(|a| a.get("id").and_then(|v| v.as_str()) == Some("notes")) {
+        addons.insert(0, notes_builtin_card(notes_on));
+    }
     *app.gm.catalog.lock().unwrap() = Some(cat);
     Ok(json!({ "themes": themes, "widgets": widgets, "addons": addons, "current": packs::CURRENT_VERSION }))
 }
@@ -272,6 +276,10 @@ pub async fn catalog_load(app: State<'_, App>) -> Result<Value, String> {
 #[tauri::command]
 pub async fn pack_install(handle: AppHandle, app: State<'_, App>, kind: String, id: String) -> Result<Value, String> {
     let kind = plain_kind(&kind)?;
+    // Notes is built into RWall: no download needed, just enable it in wallpaper.toml.
+    if kind == Kind::Addon && id == "notes" {
+        return finish_notes(&app);
+    }
     let item = {
         let c = app.gm.catalog.lock().unwrap();
         let cat = c.as_ref().ok_or("Open Get more again to load the list first.")?;
@@ -294,6 +302,67 @@ pub async fn pack_install(handle: AppHandle, app: State<'_, App>, kind: String, 
 /// `[piano] enabled` (off when the key is missing: since 0.9.4 the piano is an add-on).
 fn piano_enabled(doc: &DocumentMut) -> bool {
     doc.get("piano").and_then(|p| p.get("enabled")).and_then(|v| v.as_bool()).unwrap_or(false)
+}
+
+/// `[notes] enabled` (off when the key is missing).
+fn notes_enabled(doc: &DocumentMut) -> bool {
+    doc.get("notes").and_then(|n| n.get("enabled")).and_then(|v| v.as_bool()).unwrap_or(false)
+}
+
+/// Built-in Notes card shown in Get more -> Widgets.
+fn notes_builtin_card(enabled: bool) -> Value {
+    use base64::Engine as _;
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1c2233"/><stop offset="100%" stop-color="#111622"/></linearGradient></defs>
+  <rect width="320" height="180" fill="url(#bg)"/>
+  <rect x="44" y="22" width="166" height="134" rx="12" fill="#221c12" stroke="#f6c453" stroke-opacity="0.45" stroke-width="1.5"/>
+  <rect x="45" y="23" width="164" height="28" rx="11" fill="#382c15"/>
+  <circle cx="59" cy="37" r="4" fill="#f6c453"/>
+  <rect x="69" y="33" width="56" height="7" rx="3.5" fill="#fff" fill-opacity="0.85"/>
+  <rect x="172" y="30" width="14" height="14" rx="4" fill="#fff" fill-opacity="0.14"/>
+  <rect x="190" y="30" width="14" height="14" rx="4" fill="#fff" fill-opacity="0.14"/>
+  <rect x="56" y="62" width="132" height="6" rx="3" fill="#fff" fill-opacity="0.72"/>
+  <rect x="56" y="74" width="102" height="6" rx="3" fill="#fff" fill-opacity="0.52"/>
+  <line x1="56" y1="90" x2="196" y2="90" stroke="#fff" stroke-opacity="0.15"/>
+  <rect x="56" y="100" width="12" height="12" rx="3" fill="#f6c453"/>
+  <rect x="75" y="103" width="84" height="6" rx="3" fill="#fff" fill-opacity="0.45"/>
+  <rect x="56" y="120" width="12" height="12" rx="3" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="1.5"/>
+  <rect x="75" y="123" width="96" height="6" rx="3" fill="#fff" fill-opacity="0.82"/>
+  <rect x="166" y="54" width="114" height="106" rx="11" fill="#121e28" stroke="#60b8ff" stroke-opacity="0.45" stroke-width="1.5"/>
+  <rect x="167" y="55" width="112" height="24" rx="10" fill="#192c3e"/>
+  <circle cx="180" cy="67" r="3.5" fill="#60b8ff"/>
+  <rect x="189" y="64" width="44" height="6" rx="3" fill="#fff" fill-opacity="0.85"/>
+  <rect x="177" y="90" width="84" height="5" rx="2.5" fill="#fff" fill-opacity="0.7"/>
+  <rect x="177" y="102" width="66" height="5" rx="2.5" fill="#fff" fill-opacity="0.5"/>
+  <rect x="177" y="120" width="10" height="10" rx="2.5" fill="#60b8ff"/>
+  <rect x="193" y="122" width="62" height="5" rx="2.5" fill="#fff" fill-opacity="0.65"/>
+</svg>"##;
+    let thumb = format!("data:image/svg+xml;base64,{}", base64::engine::general_purpose::STANDARD.encode(svg.as_bytes()));
+    let ver = packs::CURRENT_VERSION.to_string();
+    json!({
+        "kind": "addon",
+        "id": "notes",
+        "name": "Notes",
+        "author": "RWall",
+        "version": ver,
+        "blurb": "Movable, resizable sticky notes on your desktop with normal text and interactive todo lists. Create as many notes as you like.",
+        "size": 0,
+        "thumb": thumb,
+        "state": if enabled { "added" } else { "add" },
+        "installed": if enabled { Some(ver) } else { None },
+        "min_version": null,
+    })
+}
+
+/// Enable the built-in Notes widget and answer the page.
+fn finish_notes(app: &State<'_, App>) -> Result<Value, String> {
+    let mut g = app.inner.lock().unwrap();
+    g.reload_if_edited();
+    crate::doc::set(&mut g.doc, &["notes", "enabled"], true);
+    g.save()?;
+    let mut snap = g.snapshot();
+    snap["pack"] = json!({ "state": "done", "kind": "addon", "id": "notes", "name": "Notes", "replaced": false });
+    Ok(snap)
 }
 
 /// The piano's notes are in place: switch it on and answer the page.

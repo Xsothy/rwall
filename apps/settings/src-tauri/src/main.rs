@@ -13,6 +13,8 @@ use rwall_core::config;
 mod desktop;
 #[path = "../../../../crates/desktop/src/doc.rs"]
 mod doc;
+#[path = "../../../../crates/desktop/src/notes.rs"]
+mod notes;
 use rwall_core::grade;
 #[path = "../../../../crates/desktop/src/piano.rs"]
 mod piano;
@@ -796,6 +798,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             snapshot, status, set_value, unset_value, scene, pick, thumb, horizon, prompts, wallpaper, set_startup, reset_all, undo_reset, start_page, settings_export, settings_import,
             import_widget, remove_widget, open_widgets_folder,
+            notes_list, notes_create, notes_edit, notes_delete,
             updates::update_status, updates::update_check, updates::update_later, updates::update_skip, updates::update_skip_patches, updates::update_set_check,
             updates::update_install, updates::update_cancel, updates::update_now_requested, updates::open_link,
             getmore::add_requested, getmore::catalog_load, getmore::pack_install, getmore::pack_theme_choice, getmore::pack_cancel,
@@ -803,6 +806,50 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("rwall settings");
+}
+
+#[tauri::command]
+fn notes_list(state: State<App>) -> Result<Vec<notes::Note>, String> {
+    let cfg = state.inner.lock().unwrap().path.clone();
+    Ok(notes::load(&notes::path(&cfg))?.notes)
+}
+
+#[tauri::command]
+fn notes_create(state: State<App>) -> Result<Vec<notes::Note>, String> {
+    let cfg = state.inner.lock().unwrap().path.clone();
+    let p = notes::path(&cfg);
+    let mut file = notes::load(&p)?;
+    let offset = (file.notes.len() as f32) * 28.0;
+    let id = file.add_note(64.0 + offset, 64.0 + offset).id;
+    notes::save(&p, &file)?;
+    let _ = std::process::Command::new(rwall_exe())
+        .arg("--edit-note")
+        .arg(id.to_string())
+        .arg(&cfg)
+        .spawn();
+    Ok(file.notes)
+}
+
+#[tauri::command]
+fn notes_edit(state: State<App>, id: u64) -> Result<(), String> {
+    let cfg = state.inner.lock().unwrap().path.clone();
+    std::process::Command::new(rwall_exe())
+        .arg("--edit-note")
+        .arg(id.to_string())
+        .arg(&cfg)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("couldn't open note editor: {e}"))
+}
+
+#[tauri::command]
+fn notes_delete(state: State<App>, id: u64) -> Result<Vec<notes::Note>, String> {
+    let cfg = state.inner.lock().unwrap().path.clone();
+    let p = notes::path(&cfg);
+    let mut file = notes::load(&p)?;
+    file.remove_note(id);
+    notes::save(&p, &file)?;
+    Ok(file.notes)
 }
 
 #[cfg(test)]

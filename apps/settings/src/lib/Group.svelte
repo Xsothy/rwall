@@ -88,6 +88,11 @@
       <button class="btn small" onclick={() => openGetMore('widgets')}>Get more widgets</button>
     </div>
   {/if}
+  {#if group.custom === 'notesCard'}
+    <div class="preview-bar">
+      <button class="btn small" onclick={() => (app.page = 'notes')}>Manage notes…</button>
+    </div>
+  {/if}
   {#if group.custom === 'widgetRemove'}
     <div class="preview-bar">
       <button class="btn small" onclick={removeWidget}>{confirmRemove ? `Click again to delete ${group.title}` : 'Remove widget'}</button>

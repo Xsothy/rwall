@@ -74,6 +74,7 @@ pub struct Settings {
     pub widget: WidgetCfg,
     pub light: LightCfg,
     pub piano: PianoCfg,
+    pub notes: NotesCfg,
     pub performance: PerformanceCfg,
     pub sound: SoundCfg,
     /// `[widgets.<id>]`: widget packages (widgets/<id>), in id order
@@ -128,6 +129,19 @@ pub struct WidgetCfg {
     pub scale: f32,
     pub monitor: usize,
     pub collapsed: bool,
+}
+
+/// `[notes]`: movable, resizable sticky notes with text and todo lists on the desktop.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NotesCfg {
+    pub enabled: bool,
+    pub scale: f32,
+}
+
+impl Default for NotesCfg {
+    fn default() -> Self {
+        Self { enabled: false, scale: 1.0 }
+    }
 }
 
 /// `[widgets.<id>]`: one widget package from the widgets folder (see widgets/README.md).
@@ -538,6 +552,11 @@ birds = 1.0
 night = 1.0              # crickets, and a gecko or an owl now and then
 mute_fullscreen = true   # quiet while a game or video is fullscreen
 
+# Sticky notes on the desktop (movable, resizable, text + todo list; Ctrl+Alt+N creates a new note).
+[notes]
+enabled = false
+scale = 1.0              # 0.5..3
+
 # Widgets from the widgets folder (see widgets/README.md). Drag one to move it; its place
 # is written here.
 [widgets.clock]
@@ -710,6 +729,12 @@ pub fn load_str(text: &str, dir: &Path, weather: Option<&WeatherNow>) -> Result<
         sheet: path_of(pg.and_then(|t| t.get("sheet"))),
         samples: path_of(pg.and_then(|t| t.get("samples"))).or_else(|| find_samples(dir)),
     };
+    let ng = root.get("notes").and_then(|v| v.as_table());
+    let nd = NotesCfg::default();
+    let notes = NotesCfg {
+        enabled: ng.and_then(|t| t.get("enabled")).and_then(|v| v.as_bool()).unwrap_or(nd.enabled),
+        scale: ng.and_then(|t| t.get("scale")).and_then(float).unwrap_or(nd.scale as f64).clamp(0.5, 3.0) as f32,
+    };
     let pf = root.get("performance").and_then(|v| v.as_table());
     let flag = |k: &str| pf.and_then(|t| t.get(k)).and_then(|v| v.as_bool()).unwrap_or(false);
     let performance = PerformanceCfg {
@@ -762,6 +787,7 @@ pub fn load_str(text: &str, dir: &Path, weather: Option<&WeatherNow>) -> Result<
         widget,
         light,
         piano,
+        notes,
         performance,
         sound,
         plugins,
@@ -803,6 +829,7 @@ pub fn load_defaults() -> Settings {
         light: LightCfg { amount: 1.0, weather_amount: 1.0, overrides: toml::Table::new(), tone: toml::Table::new() },
         widget: WidgetCfg { enabled: false, corner: "top-right".into(), margin: 32.0, scale: 1.0, monitor: 0, collapsed: false },
         piano: PianoCfg::default(),
+        notes: NotesCfg::default(),
         performance: PerformanceCfg::default(),
         sound: SoundCfg::default(),
         plugins: Vec::new(),
