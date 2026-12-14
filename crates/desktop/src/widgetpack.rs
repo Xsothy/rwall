@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 /// 2 added internet time, time zones and settings (`utc_ms`, `zone`, `sync`, `setting`).
 /// 3 added a feed: one HTTPS URL from widget.toml that rwall fetches for it (`feed`, `feed_status`).
 /// 4 added the feed's picture and link: paths on the feed's own site (`feed_image`, `open_link`).
-pub const API: u32 = 4;
+/// 5 added resize (`hit` = 3, `resize`, `bounds`), sandboxed per-instance storage (`store_read`,
+///   `store_write`, `edit_store`), and multi-instance widgets (`multiple`, `spawn_copy`, `close_self`).
+pub const API: u32 = 5;
 
 /// `[feed]` in widget.toml (api 3): rwall fetches this one URL every `minutes` and hands the
 /// widget the text. The widget itself still has no network and can't change the URL.
@@ -68,6 +70,9 @@ pub struct Manifest {
     /// used when the module has no `hit` export: drag it anywhere (true) or never (false)
     #[serde(default = "yes")]
     pub draggable: bool,
+    /// allow creating multiple desktop instances of this widget (api 5, e.g. sticky notes)
+    #[serde(default)]
+    pub multiple: bool,
     /// settings the widget offers (api 2)
     #[serde(default)]
     pub settings: Vec<SettingDef>,

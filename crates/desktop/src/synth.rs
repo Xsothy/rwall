@@ -248,7 +248,7 @@ fn load_samples(dir: &Path) -> Vec<Sample> {
         if !p.extension().is_some_and(|x| x.eq_ignore_ascii_case("wav")) {
             continue;
         }
-        let Some(note) = p.file_stem().and_then(|s| s.to_str()).and_then(crate::piano::parse_note) else { continue };
+        let Some(note) = p.file_stem().and_then(|s| s.to_str()).and_then(rwall_core::piano::parse_note) else { continue };
         match std::fs::read(&p).map_err(|e| e.to_string()).and_then(|b| parse_wav(&b)) {
             Ok(data) => out.push(Sample { note, data }),
             Err(e) => crate::log(&format!("piano sample {}: {e}", p.display())),

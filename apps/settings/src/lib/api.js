@@ -157,8 +157,7 @@ async function mock(cmd, a) {
       return {
         current: '0.9.0',
         themes: [card('theme', 'retro', 'Retro', 'Sothy', 31_400_000, 'Pixel-art cottage with a pond and trees that sway.', 'add', 3), card('theme', 'snowy-village', 'Snowy village', 'Sothy', 24_800_000, 'A quiet mountain village.', 'added', 4), card('theme', 'harbour', 'Harbour', 'Mia', 40_200_000, 'Boats and lanterns at the water.', 'update', 5), { ...card('theme', 'future', 'Future city', 'Mia', 12_000_000, 'Needs the next RWall.', 'newer', 6), min_version: '9.0.0' }],
-        addons: [card('addon', 'notes', 'Notes', 'RWall', 0, 'Movable, resizable sticky notes with normal text and todo lists.', 'add', 9)],
-        widgets: [card('widget', 'clock', 'Clock', 'rwall', 180_000, 'Time and date with other time zones.', 'added', 7), card('widget', 'moon', 'Moon phase', 'Mia', 95_000, 'Shows tonight’s moon.', 'add', 8)],
+        widgets: [card('widget', 'clock', 'Clock', 'rwall', 8_120, 'Time and date with other time zones.', 'added', 7), card('widget', 'notes', 'Notes', 'rwall', 10_684, 'Movable, resizable sticky notes with text and todo lists.', 'add', 9), card('widget', 'piano', 'Piano', 'rwall', 57_337, 'Playable desktop keyboard with sheet auto-play and ear training.', 'add', 8)],
       };
     }
     case 'pack_install': {

@@ -30,6 +30,8 @@ const WORKSPACE = path.join(HOME, 'Documents', 'Workspace')
 const LIST = [
   // RWall's own widgets live in the desktop crate
   { id: 'clock', dir: path.join(ROOT, '..', '..', 'crates', 'desktop', 'widgets', 'clock') },
+  { id: 'notes', dir: path.join(ROOT, '..', '..', 'crates', 'desktop', 'widgets', 'notes') },
+  { id: 'piano', dir: path.join(ROOT, '..', '..', 'crates', 'desktop', 'widgets', 'piano') },
   // the Savings widget lives with the Lorsothy Savings app (its feed is that app's API)
   { id: 'savings', dir: path.join(WORKSPACE, 'saving-plan', 'rwall-widget', 'savings') },
 ]

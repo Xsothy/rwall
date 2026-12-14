@@ -98,7 +98,7 @@ x = 120               # where it is, in screen pixels; written when you drag it
 y = 80                # (leave both out: top left of the main screen)
 ```
 
-## The interface (api 4; api 1 to 3 widgets still run)
+## The interface (api 5; api 1 to 4 widgets still run)
 
 Plain WebAssembly: any language that compiles to a `wasm32` module works (Rust, C, Zig,
 AssemblyScript, ...). Units are **design pixels**: rwall multiplies them by the screen's
@@ -112,8 +112,11 @@ scaling and `scale`, so a widget never needs to know the DPI. Colours are one `i
 | `memory` | memory | required |
 | `draw` | `() -> i32` | required. Draw everything (see imports). Returns how many ms until it wants to draw again; `0` or less = only after a click. |
 | `init` | `()` | optional, called once after loading |
-| `hit` | `(x: f32, y: f32) -> i32` | optional. The mouse went down at (x, y) in the widget: `0` = not mine (nothing happens), `1` = drag the widget, `2` = a click (rwall calls `click`). Without it, `draggable` in widget.toml decides. |
+| `hit` | `(x: f32, y: f32) -> i32` | optional. The mouse went down at (x, y) in the widget: `0` = not mine (nothing happens), `1` = drag the widget, `2` = a click (rwall calls `click`), `3` = **api 5:** resize drag (rwall calls `resize` as you drag and saves `w`/`h`), `4` = **api 5:** pointer capture (rwall calls `pointer(0/1/2, x, y)` for down/move/up). Without it, `draggable` in widget.toml decides. |
 | `click` | `(x: f32, y: f32)` | optional. Called for `hit` = 2, then the widget is drawn again. |
+| `resize` | `(w: f32, h: f32)` | **api 5.** Optional. Called while resizing (`hit` = 3) with the new design size. |
+| `pointer` | `(kind: i32, x: f32, y: f32)` | **api 5.** Optional. Called for `hit` = 4: `kind` is `0` (down), `1` (move), or `2` (up). |
+| `toggle` | `()` | **api 5.** Optional. Called when the widget's toggle hotkey fires (e.g. `Ctrl+Alt+P` for `piano`). |
 
 So **whether a widget can be dragged is up to its code**: a clock can say `1` everywhere,
 a player only on its title bar, a fixed overlay never.
@@ -139,6 +142,17 @@ a player only on its title bar, a fixed overlay never.
 | `open_link` | `() -> i32` | **api 4.** Opens the feed's `link=` page in the default browser. Works only inside `click`; returns 1 if it opened, else 0. |
 | `feed_status` | `() -> i32` | **api 3.** 0 = not fetched yet, 1 = ok, 2 = last fetch failed (`feed` has the older answer), 3 = the key was refused (401/403), 4 = no key set |
 | `setting` | `(key_ptr, key_len, out_ptr, cap: i32) -> i32` | **api 2.** The widget's `[widgets.<id>].<key>` as text (lists joined with commas, `true`/`false`, numbers) into `out`, at most `cap` bytes. Returns its full length, -1 if not set and no default. |
+| `bounds` | `(out_ptr: i32)` | **api 5.** Writes saved `[widgets.<id>]` `w` and `h` as 2 `f32`s (`0.0` if unset). |
+| `store_read` | `(out_ptr, cap: i32) -> i32` | **api 5.** Reads this instance's sandboxed UTF-8 store (`widgets-data/<id>.txt`, max 64 KB) into `out`. Returns full length, or -1 if empty. |
+| `store_write` | `(ptr, len: i32) -> i32` | **api 5.** Saves this instance's sandboxed UTF-8 store (max 64 KB). Returns 1 on success, else 0. |
+| `edit_store` | `() -> i32` | **api 5.** Inside `click` only: opens RWall's focused note/todo editor window for this instance's store. |
+| `spawn_copy` | `() -> i32` | **api 5.** Inside `click` only (when `multiple = true` in `widget.toml`): creates a new desktop instance of this widget (`[widgets.<id>-2]` with `package = "<id>"`). |
+| `close_self` | `() -> i32` | **api 5.** Inside `click` only (when `multiple = true` in `widget.toml`): closes/removes this instance. |
+| `note_on` | `(midi: i32, volume: f32)` | **api 5.** Plays piano note `midi` (0–127) at `volume` (0–1) using `piano-samples` (or the built-in piano synth). |
+| `note_off` | `(midi: i32)` | **api 5.** Releases piano note `midi`. |
+| `audio_stop` | `()` | **api 5.** Closes the piano audio device and frees sample memory until the next `note_on`. |
+| `pick_text_file` | `() -> i32` | **api 5.** Inside `click` only: opens the user's native file dialog for a UTF-8 text file (max 64 KB). |
+| `picked_file` | `(out, cap, name, name_cap: i32) -> i32` | **api 5.** Reads the file picked via `pick_text_file`: `-1` while open, `0` if cancelled/none, else content length. |
 
 Everything is drawn on a transparent canvas, in order, anti-aliased.
 

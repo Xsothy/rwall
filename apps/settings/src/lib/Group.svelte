@@ -20,6 +20,9 @@
     confirmRemove = false;
     await run('remove_widget', { id: group.widgetId }, `${group.title} removed`);
   }
+  async function addWidgetCopy() {
+    await run('add_widget_copy', { id: group.widgetId }, `New ${group.title.toLowerCase()} created`);
+  }
   async function openFolder() {
     try { await call('open_widgets_folder'); } catch (e) { toast(String(e), true); }
   }
@@ -88,13 +91,11 @@
       <button class="btn small" onclick={() => openGetMore('widgets')}>Get more widgets</button>
     </div>
   {/if}
-  {#if group.custom === 'notesCard'}
-    <div class="preview-bar">
-      <button class="btn small" onclick={() => (app.page = 'notes')}>Manage notes…</button>
-    </div>
-  {/if}
   {#if group.custom === 'widgetRemove'}
     <div class="preview-bar">
+      {#if group.widgetMultiple}
+        <button class="btn small" onclick={addWidgetCopy}>+ New {group.title}</button>
+      {/if}
       <button class="btn small" onclick={removeWidget}>{confirmRemove ? `Click again to delete ${group.title}` : 'Remove widget'}</button>
     </div>
   {/if}

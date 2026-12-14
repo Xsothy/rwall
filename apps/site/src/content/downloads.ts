@@ -84,6 +84,8 @@ const table: Record<string, Entry> = Object.fromEntries([
   themePack('canal-market-district', '1.0.5'),
   themePack('bubble-lagoon-city', '1.0.3'),
   widgetPack('clock', '2.0.0'),
+  widgetPack('notes', '1.0.0'),
+  widgetPack('piano', '1.0.0'),
   widgetPack('savings', '1.3.0'),
 ])
 

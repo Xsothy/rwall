@@ -75,7 +75,7 @@
           </div>
           <div class="gm-body">
             <b>{it.name}</b>
-            <span class="gm-by">by {it.author} · {it.size > 0 ? size(it.size) : 'built-in'}</span>
+            <span class="gm-by">by {it.author} · {size(it.size)}</span>
             {#if it.blurb}<p>{it.blurb}</p>{/if}
           </div>
           <div class="gm-act">
@@ -114,8 +114,6 @@
         <h2 id="gm-q">{gm.result.name} {gm.result.replaced ? 'is updated' : 'is added'}.</h2>
         {#if gm.result.kind === 'theme'}
           <p>It is a new scene on the Pictures page. Your own pictures were not changed.</p>
-        {:else if gm.result.kind === 'addon' && gm.result.id === 'notes'}
-          <p>Drag a note’s title bar to move it, drag the bottom-right corner to resize, click checkboxes directly, or press Ctrl+Alt+N to create a new note. Its settings are under Widgets → Notes.</p>
         {:else if gm.result.kind === 'addon'}
           <p>Click the “♪ Piano” tab at the bottom of the desktop (or press Ctrl+Alt+P) to play. Its settings are under Widgets → Piano.</p>
         {:else}
@@ -135,11 +133,9 @@
           <button class="btn" onclick={close}>Close</button>
         </div>
       {:else if pop.kind === 'confirm'}
-        <h2 id="gm-q">Add {gm.confirm.name} by {gm.confirm.author}{gm.confirm.size > 0 ? `, ${size(gm.confirm.size)}` : ''}?</h2>
+        <h2 id="gm-q">Add {gm.confirm.name} by {gm.confirm.author}, {size(gm.confirm.size)}?</h2>
         {#if gm.confirm.kind === 'theme'}
           <p>RWall downloads it, checks it, and adds it as a new scene on the Pictures page. Your own pictures are not changed.</p>
-        {:else if gm.confirm.kind === 'addon' && gm.confirm.id === 'notes'}
-          <p>RWall enables movable, resizable sticky notes with text and todo lists on your desktop. No download needed.</p>
         {:else if gm.confirm.kind === 'addon'}
           <p>RWall downloads the piano’s recorded notes, checks them, and puts the piano at the bottom of your desktop.</p>
         {:else}

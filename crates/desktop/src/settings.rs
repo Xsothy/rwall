@@ -43,13 +43,11 @@ enum Page {
     Light,
     BadWeather,
     Widget,
-    Notes,
-    Piano,
     Sound,
     Performance,
 }
 
-const PAGES: [(Page, &str); 12] = [
+const PAGES: [(Page, &str); 10] = [
     (Page::Wallpaper, "Wallpaper"),
     (Page::Pictures, "Pictures"),
     (Page::Effects, "Effects"),
@@ -58,8 +56,6 @@ const PAGES: [(Page, &str); 12] = [
     (Page::Light, "Light & colour"),
     (Page::BadWeather, "Bad weather"),
     (Page::Widget, "Weather widget"),
-    (Page::Notes, "Notes"),
-    (Page::Piano, "Piano"),
     (Page::Sound, "Sound"),
     (Page::Performance, "Performance"),
 ];
@@ -390,8 +386,6 @@ impl eframe::App for App {
                             Page::Light => page_light(ui, &mut f),
                             Page::BadWeather => page_bad_weather(ui, &mut f),
                             Page::Widget => page_widget(ui, &mut f),
-                            Page::Notes => page_notes(ui, &mut f, &self.path),
-                            Page::Piano => page_piano(ui, &mut f),
                             Page::Sound => page_sound(ui, &mut f),
                             Page::Performance => page_performance(ui, &mut f),
                             _ => {}
@@ -1163,49 +1157,6 @@ fn page_sound(ui: &mut egui::Ui, f: &mut Form) {
         f.float(ui, "Birds", &["sound", "birds"], 0.0..=1.0, 1.0, "A chorus at sunrise, a few songs by day.");
         f.float(ui, "Night", &["sound", "night"], 0.0..=1.0, 1.0, "Crickets, and a gecko or an owl now and then.");
         f.float(ui, "Wind", &["sound", "wind"], 0.0..=1.0, 1.0, "Follows the real wind.");
-    });
-}
-
-fn page_notes(ui: &mut egui::Ui, f: &mut Form, cfg_path: &Path) {
-    heading(ui, "Notes", "Movable, resizable sticky notes with text and todo lists (Ctrl+Alt+N creates a new note).");
-    grid(ui, "notes", |ui| {
-        f.check(ui, "Show notes on desktop", &["notes", "enabled"], false, "Drag a note's title bar to move it and its bottom-right corner to resize.");
-        f.float(ui, "Size", &["notes", "scale"], 0.5..=3.0, 1.0, "Overall scale on top of the screen's DPI.");
-    });
-    ui.add_space(10.0);
-    if ui.button("+ New note").clicked() {
-        let p = crate::notes::path(cfg_path);
-        if let Ok(mut file) = crate::notes::load(&p) {
-            let offset = (file.notes.len() as f32) * 28.0;
-            let id = file.add_note(64.0 + offset, 64.0 + offset).id;
-            let _ = crate::notes::save(&p, &file);
-            if let Ok(exe) = std::env::current_exe() {
-                let _ = std::process::Command::new(exe).arg("--edit-note").arg(id.to_string()).arg(cfg_path).spawn();
-            }
-        }
-    }
-}
-
-fn page_piano(ui: &mut egui::Ui, f: &mut Form) {
-    heading(ui, "Piano", "The keyboard at the bottom of the screen (Ctrl+Alt+P).");
-    let mut notes = Vec::new();
-    for oct in 1..=7 {
-        for n in ["C", "D", "E", "F", "G", "A", "B"] {
-            notes.push(format!("{n}{oct}"));
-        }
-    }
-    notes.push("C8".into());
-    grid(ui, "piano", |ui| {
-        f.check(ui, "Show the piano tab", &["piano", "enabled"], true, "");
-        f.check(ui, "Start open", &["piano", "open"], false, "");
-        f.choice(ui, "Lowest key", &["piano", "low"], &notes, "C3", "");
-        f.choice(ui, "Highest key", &["piano", "high"], &notes, "C6", "");
-        f.float(ui, "Volume", &["piano", "volume"], 0.0..=1.0, 1.0, "");
-        f.float(ui, "Size", &["piano", "scale"], 0.5..=3.0, 1.0, "");
-        f.int(ui, "Margin", &["piano", "margin"], 0..=200, 12, "Distance from the bottom of the screen.");
-        f.int(ui, "Screen", &["piano", "monitor"], 0..=8, 0, "Which monitor (0 = first).");
-        f.file(ui, "Sheet at start", &["piano", "sheet"], Some(("Piano sheet", &["txt"])), "Loaded when the wallpaper starts.");
-        f.file(ui, "Recorded notes", &["piano", "samples"], None, "Folder of <note>.wav recordings. Empty = the piano-samples folder next to rwall.");
     });
 }
 

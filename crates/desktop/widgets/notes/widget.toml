@@ -1,0 +1,16 @@
+name = "Notes"
+description = "Movable, resizable sticky notes with normal text and interactive todo lists. Create as many notes as you like."
+version = "1.0.0"
+author = "rwall"
+api = 5
+entry = "widget.wasm"
+draggable = true
+multiple = true
+
+[[settings]]
+key = "color"
+label = "Default colour"
+type = "select"
+options = ["amber", "slate", "sage", "sky", "rose", "lavender"]
+default = "amber"
+help = "Colour for new notes before you pick one in the editor."

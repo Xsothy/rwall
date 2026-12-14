@@ -68,59 +68,58 @@ export const widgets: Widget[] = [
     minVersion: '0.10.1',
     bundled: false,
   },
-]
-
-/**
- * Add-ons: parts of RWall added from Settings -> Get more instead of coming with the installer
- * (since 0.9.4). catalog.json lists them under `addons`, which RWall 0.9.3 and older ignore.
- * The piano pack holds only the recorded notes (`<note>.wav`, from
- * crates/desktop/piano-samples) and their LICENSE.txt, at the zip's root.
- */
-export const addons: Addon[] = [
-  {
-    id: 'piano',
-    name: 'Piano',
-    description:
-      'A piano at the bottom of your desktop, with real recorded notes. Click keys to play, or open a sheet and it plays itself.',
-    version: '1.0.0',
-    author: 'RWall',
-    file: 'rwall-piano-1.0.0.zip',
-    sizeBytes: 23299184,
-    sha256: 'b5af6b50899523c4739145ec2d1ab7295dbbe782fa9bbde12541016619cc1bdb',
-    thumb: '/media/features/settings-piano.webp',
-    minVersion: '0.9.4',
-  },
-]
-
-export interface BuiltInWidget {
-  id: string
-  name: string
-  description: string
-  author: string
-  thumb: string
-  shortcut: string
-  settingsPath: string
-  details: string[]
-}
-
-/** Built-in widgets shipped inside RWall itself (no extra download needed). */
-export const builtInWidgets: BuiltInWidget[] = [
   {
     id: 'notes',
     name: 'Notes',
     description:
-      'Movable, resizable sticky notes on your desktop with normal text and interactive todo lists. Create as many notes as you like.',
+      'Movable, resizable sticky notes on your desktop with normal text and interactive todo lists. Create as many notes as you like, check off todos directly, or click Edit.',
+    version: '1.0.0',
     author: 'RWall',
-    thumb: '/media/features/widget-notes.svg',
-    shortcut: 'Ctrl+Alt+N',
-    settingsPath: 'Widgets → Notes',
-    details: [
-      'Enable in Settings → Widgets → Notes (or Settings → Get more → Widgets → Notes) with no extra download.',
-      'Drag a note’s title bar to move it anywhere, and drag the bottom-right corner grip to resize it.',
-      'Click checkboxes directly on the desktop to toggle todos, click + (or press Ctrl+Alt+N) for a new note, and click Edit (or double-click) to edit text, todos and colour.',
+    draggable: true,
+    settings: [
+      {
+        key: 'color',
+        label: 'Default colour',
+        type: 'select',
+        default: 'amber',
+        help: 'Colour for new notes before you pick one in the editor (amber, slate, sage, sky, rose, lavender).',
+      },
     ],
+    file: 'rwall-widget-notes-1.0.0.zip',
+    sizeBytes: 10684,
+    sha256: 'd1e842e315b3c43491d18822b08f233c036b859864de2f44d5eb0e896ad287b4',
+    thumb: '/media/features/widget-notes.png',
+    minVersion: '0.10.3',
+    bundled: false,
+  },
+  {
+    id: 'piano',
+    name: 'Piano',
+    description:
+      'Playable desktop keyboard with real piano sound, sheet auto-play, Wait mode, and ear training. Drag it anywhere or press Ctrl+Alt+P.',
+    version: '1.0.0',
+    author: 'RWall',
+    draggable: true,
+    settings: [
+      { key: 'open', label: 'Start open', type: 'switch', default: false, help: 'Start with the keyboard open instead of the small Piano pill.' },
+      { key: 'low', label: 'Lowest key', type: 'select', default: 'C3' },
+      { key: 'high', label: 'Highest key', type: 'select', default: 'C6' },
+      { key: 'volume', label: 'Volume', type: 'select', default: '1.0', help: 'Piano loudness (0.2 to 1.0).' },
+    ],
+    file: 'rwall-widget-piano-1.0.0.zip',
+    sizeBytes: 57337,
+    sha256: '2c9be758e5a49d402e1241ba91a5c26e2caf4f619ff74547226587126b15aed4',
+    thumb: '/media/features/widget-piano.png',
+    minVersion: '0.10.3',
+    bundled: false,
   },
 ]
+
+/**
+ * Add-ons: optional extra packs added from Settings -> Get more (empty now that Piano is a
+ * standalone widget in `widgets` above).
+ */
+export const addons: Addon[] = []
 
 /** The RWall version that brought widgets (0.6.0 changelog). */
 export const widgetsSince = '0.6.0'

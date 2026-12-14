@@ -219,51 +219,14 @@ export function pages(snap, ui) {
         ]},
       ]},
 
-    { id: 'notes', name: 'Notes', icon: 'notes',
-      intro: 'Movable, resizable sticky notes on the desktop with normal text and todo lists. Press Ctrl+Alt+N or click + on any note to create a new one.',
-      groups: [
-        { title: 'Notes', items: [
-          { type: 'switch', path: ['notes', 'enabled'], label: 'Show notes on desktop', def: false, help: 'Show your sticky notes on the desktop. You can drag them around, resize from the bottom-right corner, and check off todos directly.' },
-          R(['notes', 'scale'], 'Size', 0.5, 3, 0.05, 1, { unit: '×', adv: true, help: 'Overall scale for all notes on top of the screen’s DPI.' }),
-        ]},
-        { custom: 'notes' },
-      ]},
-
-    { id: 'piano', name: 'Piano', icon: 'piano',
-      intro: 'The keyboard at the bottom of the screen (Ctrl+Alt+P), with real recorded notes. It’s an add-on: get it from Get more → Widgets.',
-      groups: [
-        { title: 'Piano', items: [
-          { type: 'switch', path: ['piano', 'enabled'], label: 'Show the piano tab', def: false, help: 'New to the piano? Add it from Get more → Widgets: that downloads its recorded notes (36 MB) and switches it on.' },
-          { type: 'switch', path: ['piano', 'open'], label: 'Start open', def: false },
-          R(['piano', 'volume'], 'Volume', 0, 1, 0.01, 1, { unit: '×' }),
-        ]},
-        { title: 'Keys', custom: 'keys', items: [
-          { type: 'select', path: ['piano', 'low'], label: 'Lowest key', opts: NOTES, def: 'C3' },
-          { type: 'select', path: ['piano', 'high'], label: 'Highest key', opts: NOTES, def: 'C6' },
-        ]},
-        { title: 'Placement and files', adv: true, items: [
-          R(['piano', 'scale'], 'Size', 0.5, 3, 0.05, 1, { unit: '×' }),
-          I(['piano', 'margin'], 'Margin', 0, 200, 12, { unit: 'px', help: 'Distance from the bottom of the screen.' }),
-          { type: 'select', int: true, path: ['piano', 'monitor'], label: 'Screen', ...SCREENS, def: 0 },
-          { type: 'file', kind: 'sheet', path: ['piano', 'sheet'], label: 'Sheet at start', def: '', ph: 'None', help: 'A .txt sheet loaded when the wallpaper starts.' },
-          { type: 'file', kind: 'folder', path: ['piano', 'samples'], label: 'Recorded notes', def: '', ph: 'The piano-samples folder next to rwall', help: 'A folder of <note>.wav recordings.' },
-        ]},
-      ]},
-
     { id: 'widgets', name: 'Your widgets', icon: 'widgets',
       intro: 'Small programs on the desktop, from the widgets folder next to rwall. Drag one to move it (if it lets you). Making your own: see README.md in the widgets folder.',
       groups: [
         { title: 'Add widgets', custom: 'widgetImport', items: [],
           note: 'Import a widget folder (with its widget.toml) or a .zip of one. Importing one that is already there updates it.' },
-        { title: 'Notes', custom: 'notesCard',
-          note: 'Movable, resizable sticky notes with normal text and todo lists · built-in',
-          items: [
-            { type: 'switch', path: ['notes', 'enabled'], label: 'Show it', def: false },
-            R(['notes', 'scale'], 'Size', 0.5, 3, 0.05, 1, { unit: '×' }),
-          ] },
         ...(snap.plugins || []).filter((p) => !p.error).map((p) => ({
           title: p.name,
-          custom: 'widgetRemove', widgetId: p.id,
+          custom: 'widgetRemove', widgetId: p.id, widgetMultiple: !!p.multiple,
           note: [p.description, [p.version && `version ${p.version}`, p.author && `by ${p.author}`].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
           items: [
             { type: 'switch', path: ['widgets', p.id, 'enabled'], label: 'Show it', def: false },
@@ -320,7 +283,7 @@ export const MENU = [
   { id: 'pictures', name: 'Pictures', icon: 'pictures', pages: ['pictures'] },
   { id: 'look', name: 'Look', icon: 'effects', pages: ['effects', 'light', 'looks'] },
   { id: 'weather', name: 'Weather', icon: 'weather', pages: ['weather', 'bad', 'sound'] },
-  { id: 'widgets', name: 'Widgets', icon: 'widgets', pages: ['widgets', 'widget', 'notes', 'piano'] },
+  { id: 'widgets', name: 'Widgets', icon: 'widgets', pages: ['widgets', 'widget'] },
   { id: 'getmore', name: 'Get more', icon: 'getmore', pages: ['getmore'] },
   { id: 'about', name: 'About', icon: 'about', pages: ['updates', 'whatsnew', 'perf'] },
 ];

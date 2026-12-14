@@ -1,0 +1,36 @@
+name = "Piano"
+description = "Playable desktop keyboard with real piano sound, sheet auto-play, Wait mode, and ear training. Drag it anywhere or press Ctrl+Alt+P."
+version = "1.0.0"
+author = "rwall"
+api = 5
+entry = "widget.wasm"
+draggable = true
+
+[[settings]]
+key = "open"
+label = "Start open"
+type = "switch"
+default = false
+help = "Start with the keyboard open instead of the small Piano pill."
+
+[[settings]]
+key = "low"
+label = "Lowest key"
+type = "select"
+options = ["C1", "C2", "C3", "C4", "C5"]
+default = "C3"
+
+[[settings]]
+key = "high"
+label = "Highest key"
+type = "select"
+options = ["C4", "C5", "C6", "C7", "C8"]
+default = "C6"
+
+[[settings]]
+key = "volume"
+label = "Volume"
+type = "select"
+options = ["0.2", "0.4", "0.6", "0.8", "1.0"]
+default = "1.0"
+help = "Piano loudness (0.2 to 1.0)."

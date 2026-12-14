@@ -13,11 +13,7 @@ use rwall_core::config;
 mod desktop;
 #[path = "../../../../crates/desktop/src/doc.rs"]
 mod doc;
-#[path = "../../../../crates/desktop/src/notes.rs"]
-mod notes;
 use rwall_core::grade;
-#[path = "../../../../crates/desktop/src/piano.rs"]
-mod piano;
 use rwall_core::sky;
 #[path = "../../../../crates/desktop/src/video.rs"]
 mod video;
@@ -190,6 +186,7 @@ impl Inner {
             .map(|p| match p {
                 Ok(p) => json!({ "id": p.id, "name": p.manifest.name, "description": p.manifest.description,
                                  "version": p.manifest.version, "author": p.manifest.author,
+                                 "multiple": p.manifest.multiple,
                                  "settings": p.manifest.settings }),
                 Err(e) => json!({ "error": e }),
             })
@@ -435,7 +432,7 @@ fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Delete widget `id` from the widgets folder and its `[widgets.<id>]` settings.
+/// Delete widget `id` from the widgets folder and its `[widgets.<id>]` settings (and any copies).
 #[tauri::command]
 fn remove_widget(app: State<App>, id: String) -> Result<Value, String> {
     let mut g = app.inner.lock().unwrap();
@@ -446,8 +443,64 @@ fn remove_widget(app: State<App>, id: String) -> Result<Value, String> {
     if dir.join("widget.toml").is_file() {
         std::fs::remove_dir_all(&dir).map_err(|e| format!("can't delete {}: {e}", dir.display()))?;
     }
+    let data_dir = g.path.parent().unwrap_or(Path::new(".")).join("widgets-data");
+    let copies: Vec<String> = g
+        .doc
+        .get("widgets")
+        .and_then(|w| w.as_table())
+        .map(|t| {
+            t.iter()
+                .filter(|(_, v)| v.as_table().and_then(|t| t.get("package")).and_then(|p| p.as_str()) == Some(id.as_str()))
+                .map(|(k, _)| k.to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    for copy_id in &copies {
+        unset(&mut g.doc, &["widgets", copy_id]);
+        let _ = std::fs::remove_file(data_dir.join(format!("{}.txt", widgetpack::clean_id(copy_id))));
+    }
     unset(&mut g.doc, &["widgets", &id]);
+    let _ = std::fs::remove_file(data_dir.join(format!("{}.txt", widgetpack::clean_id(&id))));
     g.save()?;
+    Ok(g.snapshot())
+}
+
+/// Spawn a new desktop instance of a `multiple = true` widget (`[widgets.<id>-<n>]`).
+#[tauri::command]
+fn add_widget_copy(app: State<App>, id: String) -> Result<Value, String> {
+    let mut g = app.inner.lock().unwrap();
+    g.reload_if_edited();
+    if id.is_empty() || widgetpack::clean_id(&id) != id {
+        return Err("not a widget id".into());
+    }
+    // If the primary instance is currently off, turn it on instead of spawning a second one
+    let primary_on = get_b(&g.doc, &["widgets", &id, "enabled"]).unwrap_or(false);
+    let target_id = if !primary_on {
+        set(&mut g.doc, &["widgets", &id, "enabled"], true);
+        id.clone()
+    } else {
+        let existing = g.doc.get("widgets").and_then(|w| w.as_table());
+        let new_id = (2u32..)
+            .map(|n| format!("{id}-{n}"))
+            .find(|cand| existing.is_none_or(|t| !t.contains_key(cand)))
+            .unwrap();
+        let bx = get_f(&g.doc, &["widgets", &id, "x"]).unwrap_or(80.0);
+        let by = get_f(&g.doc, &["widgets", &id, "y"]).unwrap_or(80.0);
+        let scale = get_f(&g.doc, &["widgets", &id, "scale"]).unwrap_or(1.0);
+        set(&mut g.doc, &["widgets", &new_id, "package"], id.as_str());
+        set(&mut g.doc, &["widgets", &new_id, "enabled"], true);
+        set(&mut g.doc, &["widgets", &new_id, "scale"], round3(scale));
+        set(&mut g.doc, &["widgets", &new_id, "x"], (bx + 28.0).round() as i64);
+        set(&mut g.doc, &["widgets", &new_id, "y"], (by + 28.0).round() as i64);
+        new_id
+    };
+    g.save()?;
+    let cfg = g.path.clone();
+    let _ = std::process::Command::new(rwall_exe())
+        .arg("--edit-widget")
+        .arg(&target_id)
+        .arg(&cfg)
+        .spawn();
     Ok(g.snapshot())
 }
 
@@ -797,8 +850,7 @@ fn main() {
         .manage(app)
         .invoke_handler(tauri::generate_handler![
             snapshot, status, set_value, unset_value, scene, pick, thumb, horizon, prompts, wallpaper, set_startup, reset_all, undo_reset, start_page, settings_export, settings_import,
-            import_widget, remove_widget, open_widgets_folder,
-            notes_list, notes_create, notes_edit, notes_delete,
+            import_widget, remove_widget, add_widget_copy, open_widgets_folder,
             updates::update_status, updates::update_check, updates::update_later, updates::update_skip, updates::update_skip_patches, updates::update_set_check,
             updates::update_install, updates::update_cancel, updates::update_now_requested, updates::open_link,
             getmore::add_requested, getmore::catalog_load, getmore::pack_install, getmore::pack_theme_choice, getmore::pack_cancel,
@@ -806,50 +858,6 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("rwall settings");
-}
-
-#[tauri::command]
-fn notes_list(state: State<App>) -> Result<Vec<notes::Note>, String> {
-    let cfg = state.inner.lock().unwrap().path.clone();
-    Ok(notes::load(&notes::path(&cfg))?.notes)
-}
-
-#[tauri::command]
-fn notes_create(state: State<App>) -> Result<Vec<notes::Note>, String> {
-    let cfg = state.inner.lock().unwrap().path.clone();
-    let p = notes::path(&cfg);
-    let mut file = notes::load(&p)?;
-    let offset = (file.notes.len() as f32) * 28.0;
-    let id = file.add_note(64.0 + offset, 64.0 + offset).id;
-    notes::save(&p, &file)?;
-    let _ = std::process::Command::new(rwall_exe())
-        .arg("--edit-note")
-        .arg(id.to_string())
-        .arg(&cfg)
-        .spawn();
-    Ok(file.notes)
-}
-
-#[tauri::command]
-fn notes_edit(state: State<App>, id: u64) -> Result<(), String> {
-    let cfg = state.inner.lock().unwrap().path.clone();
-    std::process::Command::new(rwall_exe())
-        .arg("--edit-note")
-        .arg(id.to_string())
-        .arg(&cfg)
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| format!("couldn't open note editor: {e}"))
-}
-
-#[tauri::command]
-fn notes_delete(state: State<App>, id: u64) -> Result<Vec<notes::Note>, String> {
-    let cfg = state.inner.lock().unwrap().path.clone();
-    let p = notes::path(&cfg);
-    let mut file = notes::load(&p)?;
-    file.remove_note(id);
-    notes::save(&p, &file)?;
-    Ok(file.notes)
 }
 
 #[cfg(test)]

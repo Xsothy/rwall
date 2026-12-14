@@ -16,7 +16,6 @@
   import WhatsNew from './lib/WhatsNew.svelte';
   import GetMore from './lib/GetMore.svelte';
   import HomeLinks from './lib/HomeLinks.svelte';
-  import Notes from './lib/Notes.svelte';
   import { handleRequest } from './lib/getmore.svelte.js';
   import { upd, initUpdates } from './lib/update.svelte.js';
 
@@ -196,7 +195,6 @@
               {:else if g.custom === 'updates'}<Updates />
               {:else if g.custom === 'whatsnew'}<WhatsNew />
               {:else if g.custom === 'getmore'}<GetMore />
-              {:else if g.custom === 'notes'}<Notes />
               {:else if !g.adv || app.adv}<Group group={g} />
               {/if}
             {/each}

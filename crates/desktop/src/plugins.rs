@@ -5,11 +5,15 @@
 //! The interface is documented in widgets/README.md.
 
 use crate::nettime;
+use crate::synth::{Msg as SynthMsg, Synth};
 use crate::widget::{Canvas, Face, Fonts, Rgba};
+use crate::widget_editor;
 use crate::widgetpack::Package;
 use image::RgbaImage;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use wasmi::{Caller, Config, Engine, Extern, Linker, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc};
@@ -20,8 +24,10 @@ const FUEL: u64 = 50_000_000;
 const MEMORY: usize = 16 << 20;
 /// Largest canvas, in design pixels.
 const MAX_SIZE: f32 = 2000.0;
-/// Longest string a widget can pass.
+/// Longest string a widget can pass to `text` / `log`.
 const MAX_TEXT: usize = 4096;
+/// Largest sandboxed per-instance store (`store_read` / `store_write`, api 5).
+const MAX_STORE: usize = 64 << 10;
 
 /// Largest feed body handed to a widget.
 const MAX_FEED: u64 = 16 << 10;
@@ -181,6 +187,16 @@ pub enum Hit {
     None,
     Drag,
     Click,
+    Resize,
+    Pointer,
+}
+
+/// Host actions a widget can request inside `click` (api 5).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Action {
+    EditStore,
+    SpawnCopy,
+    CloseSelf,
 }
 
 enum Cmd {
@@ -206,10 +222,26 @@ struct Host {
     feed: Option<Arc<FeedShared>>,
     /// the setting holding the feed's key
     feed_key_setting: String,
-    /// true while `click` runs: `open_link` works only then
+    /// true while `click` runs: `open_link`, `edit_store`, `spawn_copy`, `close_self` work only then
     in_click: bool,
     /// the last address `open_link` opened
     opened: Option<String>,
+    /// api 5: saved design size from `[widgets.<id>]` `w` / `h` (0 = unset)
+    bounds: (f32, f32),
+    /// api 5: sandboxed per-instance store (`widgets-data/<id>.txt`) and its cached content
+    store_path: Option<PathBuf>,
+    store_cache: String,
+    /// api 5: whether `widget.toml` allows spawning copies (`multiple = true`)
+    multiple: bool,
+    /// api 5: actions requested during the last `click`
+    actions: Vec<Action>,
+    /// api 5: optional piano audio synth (lazily started on `note_on`, freed on `audio_stop`)
+    samples_dir: Option<PathBuf>,
+    synth: Option<Synth>,
+    /// api 5: sandboxed user-picked text file (`pick_text_file` / `picked_file`)
+    sheets_dir: Option<PathBuf>,
+    picker: Option<Receiver<Option<(String, String)>>>,
+    picked: Option<(String, String)>,
 }
 
 /// A feed picture already scaled for the canvas: (the picture, device w, device h, scaled).
@@ -220,6 +252,9 @@ pub struct Plugin {
     draw: TypedFunc<(), i32>,
     hit: Option<TypedFunc<(f32, f32), i32>>,
     click: Option<TypedFunc<(f32, f32), ()>>,
+    resize: Option<TypedFunc<(f32, f32), ()>>,
+    pointer: Option<TypedFunc<(i32, f32, f32), ()>>,
+    toggle: Option<TypedFunc<(), ()>>,
     draggable: bool,
     /// the last scaled feed picture, reused while picture and size stay the same
     scaled: Option<Scaled>,
@@ -234,12 +269,16 @@ fn face(w: i32) -> Face {
 }
 
 /// UTF-8 text the widget passed as (ptr, len), checked against its memory.
-fn read_str(caller: &Caller<'_, Host>, ptr: i32, len: i32) -> Option<String> {
+fn read_str_max(caller: &Caller<'_, Host>, ptr: i32, len: i32, max: usize) -> Option<String> {
     let mem = caller.get_export("memory").and_then(Extern::into_memory)?;
     let data = mem.data(caller);
-    let (p, n) = (usize::try_from(ptr).ok()?, usize::try_from(len).ok()?.min(MAX_TEXT));
+    let (p, n) = (usize::try_from(ptr).ok()?, usize::try_from(len).ok()?.min(max));
     let bytes = data.get(p..p.checked_add(n)?)?;
     Some(String::from_utf8_lossy(bytes).into_owned())
+}
+
+fn read_str(caller: &Caller<'_, Host>, ptr: i32, len: i32) -> Option<String> {
+    read_str_max(caller, ptr, len, MAX_TEXT)
 }
 
 /// Local time from the internet-corrected clock (nettime.rs): year, month, day, hour,
@@ -383,6 +422,152 @@ fn linker(engine: &Engine) -> Result<Linker<Host>, wasmi::Error> {
         c.data_mut().opened = Some(url);
         1
     })?;
+    // api 5: saved bounds, sandboxed per-instance storage, editor & multi-instance controls
+    l.func_wrap("rwall", "bounds", |mut c: Caller<'_, Host>, out: i32| {
+        let (w, h) = c.data().bounds;
+        let Some(mem) = c.get_export("memory").and_then(Extern::into_memory) else { return };
+        let mut bytes = [0u8; 8];
+        bytes[..4].copy_from_slice(&w.to_le_bytes());
+        bytes[4..].copy_from_slice(&h.to_le_bytes());
+        let _ = mem.write(&mut c, out.max(0) as usize, &bytes);
+    })?;
+    l.func_wrap("rwall", "store_read", |mut c: Caller<'_, Host>, out: i32, cap: i32| -> i32 {
+        let text = c.data().store_cache.clone();
+        if text.is_empty() {
+            return -1;
+        }
+        let Some(mem) = c.get_export("memory").and_then(Extern::into_memory) else { return -1 };
+        let n = text.len().min(cap.max(0) as usize);
+        if mem.write(&mut c, out.max(0) as usize, &text.as_bytes()[..n]).is_err() {
+            return -1;
+        }
+        text.len().min(i32::MAX as usize) as i32
+    })?;
+    l.func_wrap("rwall", "store_write", |mut c: Caller<'_, Host>, ptr: i32, len: i32| -> i32 {
+        let Some(text) = read_str_max(&c, ptr, len, MAX_STORE) else { return 0 };
+        let path = c.data().store_path.clone();
+        if let Some(p) = path {
+            if widget_editor::write_atomic(&p, &text).is_err() {
+                return 0;
+            }
+        }
+        c.data_mut().store_cache = text;
+        1
+    })?;
+    l.func_wrap("rwall", "edit_store", |mut c: Caller<'_, Host>| -> i32 {
+        if !c.data().in_click {
+            return 0;
+        }
+        c.data_mut().actions.push(Action::EditStore);
+        1
+    })?;
+    l.func_wrap("rwall", "spawn_copy", |mut c: Caller<'_, Host>| -> i32 {
+        let h = c.data();
+        if !h.in_click || !h.multiple {
+            return 0;
+        }
+        c.data_mut().actions.push(Action::SpawnCopy);
+        1
+    })?;
+    l.func_wrap("rwall", "close_self", |mut c: Caller<'_, Host>| -> i32 {
+        let h = c.data();
+        if !h.in_click || !h.multiple {
+            return 0;
+        }
+        c.data_mut().actions.push(Action::CloseSelf);
+        1
+    })?;
+    // api 5: piano audio (`note_on` / `note_off` / `audio_stop`) and user file picker
+    l.func_wrap("rwall", "note_on", |mut c: Caller<'_, Host>, midi: i32, vol: f32| {
+        if !(0..=127).contains(&midi) || !vol.is_finite() {
+            return;
+        }
+        let h = c.data_mut();
+        if !cfg!(test) && h.synth.is_none() {
+            match Synth::start(h.samples_dir.clone()) {
+                Ok(s) => h.synth = Some(s),
+                Err(e) => {
+                    if h.logs.len() < 20 {
+                        h.logs.push(format!("audio: {e}"));
+                    }
+                }
+            }
+        }
+        if let Some(s) = &h.synth {
+            s.send(SynthMsg::On(midi as u8, vol.clamp(0.0, 1.0)));
+        }
+    })?;
+    l.func_wrap("rwall", "note_off", |c: Caller<'_, Host>, midi: i32| {
+        if !(0..=127).contains(&midi) {
+            return;
+        }
+        if let Some(s) = &c.data().synth {
+            s.send(SynthMsg::Off(midi as u8));
+        }
+    })?;
+    l.func_wrap("rwall", "audio_stop", |mut c: Caller<'_, Host>| {
+        c.data_mut().synth = None;
+    })?;
+    l.func_wrap("rwall", "pick_text_file", |mut c: Caller<'_, Host>| -> i32 {
+        let h = c.data_mut();
+        if !h.in_click || h.picker.is_some() {
+            return 0;
+        }
+        let dir = h.sheets_dir.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        #[cfg(not(test))]
+        std::thread::spawn(move || {
+            let picked = crate::desktop::pick_file("Choose a file", dir.as_deref()).and_then(|p| {
+                let name = p.file_stem().map_or("File".into(), |s| s.to_string_lossy().into_owned());
+                let text = std::fs::read_to_string(&p).ok()?;
+                let text = if text.len() > MAX_STORE {
+                    let mut end = MAX_STORE;
+                    while end > 0 && !text.is_char_boundary(end) {
+                        end -= 1;
+                    }
+                    text[..end].to_string()
+                } else {
+                    text
+                };
+                Some((name, text))
+            });
+            let _ = tx.send(picked);
+        });
+        #[cfg(test)]
+        {
+            let _ = dir;
+            let _ = tx.send(None);
+        }
+        h.picker = Some(rx);
+        1
+    })?;
+    l.func_wrap(
+        "rwall",
+        "picked_file",
+        |mut c: Caller<'_, Host>, out_ptr: i32, cap: i32, name_ptr: i32, name_cap: i32| -> i32 {
+            // Drain finished dialog if ready
+            if let Some(rx) = c.data().picker.as_ref() {
+                match rx.try_recv() {
+                    Ok(res) => {
+                        let h = c.data_mut();
+                        h.picker = None;
+                        h.picked = res;
+                    }
+                    Err(TryRecvError::Empty) => return -1,
+                    Err(TryRecvError::Disconnected) => c.data_mut().picker = None,
+                }
+            }
+            let Some((name, text)) = c.data_mut().picked.take() else { return 0 };
+            let Some(mem) = c.get_export("memory").and_then(Extern::into_memory) else { return 0 };
+            let nn = name.len().min(name_cap.max(0) as usize);
+            let _ = mem.write(&mut c, name_ptr.max(0) as usize, &name.as_bytes()[..nn]);
+            let tn = text.len().min(cap.max(0) as usize);
+            if mem.write(&mut c, out_ptr.max(0) as usize, &text.as_bytes()[..tn]).is_err() {
+                return 0;
+            }
+            text.len().min(i32::MAX as usize) as i32
+        },
+    )?;
     l.func_wrap("rwall", "log", |mut c: Caller<'_, Host>, ptr: i32, len: i32| {
         if let Some(s) = read_str(&c, ptr, len) {
             let logs = &mut c.data_mut().logs;
@@ -394,6 +579,17 @@ fn linker(engine: &Engine) -> Result<Linker<Host>, wasmi::Error> {
     Ok(l)
 }
 
+/// Locate a sibling resource folder (e.g. `piano-samples` or `sheets`) above the widget or exe.
+fn find_sibling_dir(widget_dir: &Path, name: &str) -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok();
+    widget_dir
+        .ancestors()
+        .take(5)
+        .chain(exe.iter().flat_map(|e| e.ancestors().skip(1).take(5)))
+        .flat_map(|d| [d.join(name), d.join("crates").join("desktop").join(name)])
+        .find(|d| d.is_dir())
+}
+
 impl Plugin {
     #[allow(dead_code)]
     pub fn load(pkg: &Package, fonts: Option<Rc<Fonts>>) -> Result<Self, String> {
@@ -402,6 +598,17 @@ impl Plugin {
 
     /// Load with the widget's `[widgets.<id>]` table (read by `setting`, also during `init`).
     pub fn load_with(pkg: &Package, fonts: Option<Rc<Fonts>>, options: toml::Table) -> Result<Self, String> {
+        Self::load_instance(pkg, fonts, options, (0.0, 0.0), None)
+    }
+
+    /// Load an instance with saved design bounds `(w, h)` and sandboxed store file (api 5).
+    pub fn load_instance(
+        pkg: &Package,
+        fonts: Option<Rc<Fonts>>,
+        options: toml::Table,
+        bounds: (f32, f32),
+        store_path: Option<PathBuf>,
+    ) -> Result<Self, String> {
         let wasm = std::fs::read(pkg.module()).map_err(|e| format!("{}: {e}", pkg.module().display()))?;
         let mut cfg = Config::default();
         cfg.consume_fuel(true);
@@ -424,7 +631,46 @@ impl Plugin {
             let _ = std::thread::Builder::new().name(format!("feed-{}", pkg.id)).spawn(move || feed_thread(weak, needs_key));
             shared
         });
-        let host = Host { size: (100.0, 100.0), cmds: Vec::new(), fonts, limits: StoreLimitsBuilder::new().memory_size(MEMORY).build(), logs: Vec::new(), options, defaults: pkg.manifest.settings.clone(), feed, feed_key_setting, in_click: false, opened: None };
+        let store_cache = store_path
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|s| {
+                if s.len() > MAX_STORE {
+                    let mut end = MAX_STORE;
+                    while end > 0 && !s.is_char_boundary(end) {
+                        end -= 1;
+                    }
+                    s[..end].to_string()
+                } else {
+                    s
+                }
+            })
+            .unwrap_or_default();
+        let samples_dir = find_sibling_dir(&pkg.dir, "piano-samples");
+        let sheets_dir = find_sibling_dir(&pkg.dir, "sheets");
+        let host = Host {
+            size: (100.0, 100.0),
+            cmds: Vec::new(),
+            fonts,
+            limits: StoreLimitsBuilder::new().memory_size(MEMORY).build(),
+            logs: Vec::new(),
+            options,
+            defaults: pkg.manifest.settings.clone(),
+            feed,
+            feed_key_setting,
+            in_click: false,
+            opened: None,
+            bounds,
+            store_path,
+            store_cache,
+            multiple: pkg.manifest.multiple,
+            actions: Vec::new(),
+            samples_dir,
+            synth: None,
+            sheets_dir,
+            picker: None,
+            picked: None,
+        };
         let mut store = Store::new(&engine, host);
         store.limiter(|h| &mut h.limits);
         store.set_fuel(FUEL).map_err(|e| e.to_string())?;
@@ -434,8 +680,11 @@ impl Plugin {
         let draw = instance.get_typed_func::<(), i32>(&store, "draw").map_err(|_| "no `draw` export (see widgets/README.md)".to_string())?;
         let hit = instance.get_typed_func::<(f32, f32), i32>(&store, "hit").ok();
         let click = instance.get_typed_func::<(f32, f32), ()>(&store, "click").ok();
+        let resize = instance.get_typed_func::<(f32, f32), ()>(&store, "resize").ok();
+        let pointer = instance.get_typed_func::<(i32, f32, f32), ()>(&store, "pointer").ok();
+        let toggle = instance.get_typed_func::<(), ()>(&store, "toggle").ok();
         let init = instance.get_typed_func::<(), ()>(&store, "init").ok();
-        let mut p = Self { store, draw, hit, click, draggable: pkg.manifest.draggable, scaled: None };
+        let mut p = Self { store, draw, hit, click, resize, pointer, toggle, draggable: pkg.manifest.draggable, scaled: None };
         if let Some(init) = init {
             p.refuel()?;
             init.call(&mut p.store, ()).map_err(|e| format!("init: {e}"))?;
@@ -526,8 +775,88 @@ impl Plugin {
         Ok(match f.call(&mut self.store, (x, y)).map_err(|e| format!("hit: {e}"))? {
             1 => Hit::Drag,
             2 => Hit::Click,
+            3 => Hit::Resize,
+            4 => Hit::Pointer,
             _ => Hit::None,
         })
+    }
+
+    pub fn pointer(&mut self, kind: i32, x: f32, y: f32) -> Result<(), String> {
+        let Some(f) = self.pointer else { return Ok(()) };
+        self.refuel()?;
+        f.call(&mut self.store, (kind, x, y)).map_err(|e| format!("pointer: {e}"))
+    }
+
+    pub fn toggle(&mut self) -> Result<bool, String> {
+        let Some(f) = self.toggle else { return Ok(false) };
+        self.refuel()?;
+        f.call(&mut self.store, ()).map_err(|e| format!("toggle: {e}"))?;
+        Ok(true)
+    }
+
+    pub fn has_audio(&self) -> bool {
+        self.store.data().synth.is_some()
+    }
+
+    /// Check if an open file dialog finished; returns true when the widget should redraw.
+    pub fn poll_picker(&mut self) -> bool {
+        let done = match self.store.data().picker.as_ref() {
+            Some(rx) => match rx.try_recv() {
+                Ok(res) => Some(res),
+                Err(TryRecvError::Disconnected) => Some(None),
+                Err(TryRecvError::Empty) => None,
+            },
+            None => return false,
+        };
+        if let Some(res) = done {
+            let h = self.store.data_mut();
+            h.picker = None;
+            h.picked = res;
+            return true;
+        }
+        false
+    }
+
+    pub fn size(&self) -> (f32, f32) {
+        self.store.data().size
+    }
+
+    pub fn set_bounds(&mut self, w: f32, h: f32) {
+        self.store.data_mut().bounds = (w, h);
+    }
+
+    pub fn resize(&mut self, w: f32, h: f32) -> Result<(), String> {
+        let clamp = |v: f32| if v.is_finite() { v.clamp(1.0, MAX_SIZE) } else { 100.0 };
+        let (w, h) = (clamp(w), clamp(h));
+        self.store.data_mut().bounds = (w, h);
+        let Some(f) = self.resize else { return Ok(()) };
+        self.refuel()?;
+        f.call(&mut self.store, (w, h)).map_err(|e| format!("resize: {e}"))
+    }
+
+    pub fn store_path(&self) -> Option<&Path> {
+        self.store.data().store_path.as_deref()
+    }
+
+    /// Re-read the widget's sandboxed store file after an external edit (e.g. `--edit-widget`).
+    pub fn reload_store(&mut self) {
+        let Some(p) = self.store.data().store_path.clone() else { return };
+        if let Ok(s) = std::fs::read_to_string(&p) {
+            let trimmed = if s.len() > MAX_STORE {
+                let mut end = MAX_STORE;
+                while end > 0 && !s.is_char_boundary(end) {
+                    end -= 1;
+                }
+                s[..end].to_string()
+            } else {
+                s
+            };
+            self.store.data_mut().store_cache = trimmed;
+        }
+    }
+
+    pub fn take_actions(&mut self) -> Vec<Action> {
+        std::mem::take(&mut self.store.data_mut().actions)
     }
 
     /// Tests: what the feed thread would have fetched.
@@ -766,5 +1095,95 @@ link=//evil.example/tree
         p.draw(&fonts(), 1.0).unwrap();
         let mut p = Plugin::load(&pkg_from_wat("free", wat, true), None).unwrap();
         assert_eq!(p.hit(1.0, 1.0).unwrap(), Hit::Drag);
+    }
+
+    #[test]
+    fn notes_widget_draws_resizes_toggles_todos_and_spawns() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("widgets/notes");
+        let pkg = widgetpack::load(&dir).unwrap();
+        assert_eq!(pkg.manifest.api, 5);
+        assert!(pkg.manifest.multiple);
+        let store = std::env::temp_dir().join(format!("rwall-notes-wasm-{}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&store);
+        let f = fonts();
+        let mut p = Plugin::load_instance(&pkg, None, toml::Table::new(), (0.0, 0.0), Some(store.clone())).unwrap();
+        let (img, next) = p.draw(&f, 1.0).unwrap();
+        assert_eq!(img.dimensions(), (300, 270));
+        assert_eq!(next, 0, "notes redraws only on interaction");
+        assert!(store.is_file(), "starter note was written to its sandboxed store");
+
+        // Header drags, bottom-right corner resizes, buttons click
+        assert_eq!(p.hit(40.0, 16.0).unwrap(), Hit::Drag);
+        assert_eq!(p.hit(290.0, 260.0).unwrap(), Hit::Resize);
+        assert_eq!(p.hit(270.0, 16.0).unwrap(), Hit::Click); // delete button
+
+        // Resize live
+        p.resize(360.0, 320.0).unwrap();
+        let (bigger, _) = p.draw(&f, 1.0).unwrap();
+        assert_eq!(bigger.dimensions(), (360, 320));
+
+        // Click '+' button -> SpawnCopy
+        let del_x = 360.0 - 14.0 - 22.0;
+        let edit_x = del_x - 5.0 - 36.0;
+        let add_x = edit_x - 5.0 - 22.0;
+        p.click(add_x + 10.0, 16.0).unwrap();
+        assert_eq!(p.take_actions(), vec![Action::SpawnCopy]);
+
+        // Click 'Edit' button -> EditStore
+        p.click(edit_x + 10.0, 16.0).unwrap();
+        assert_eq!(p.take_actions(), vec![Action::EditStore]);
+
+        // Click first todo row -> toggles '- [ ]' to '- [x]' in store
+        let before = std::fs::read_to_string(&store).unwrap();
+        assert!(before.contains("- [ ] Click a checkbox"));
+        // Find where the first todo row sits by clicking down the body until store changes
+        for y in (90..220).step_by(10) {
+            p.click(40.0, y as f32).unwrap();
+            if std::fs::read_to_string(&store).unwrap().contains("- [x] Click a checkbox") {
+                break;
+            }
+        }
+        let after = std::fs::read_to_string(&store).unwrap();
+        assert!(after.contains("- [x] Click a checkbox"), "todo checkbox toggled in store:\n{after}");
+
+        if let Ok(out) = std::env::var("RWALL_NOTES_PNG") {
+            p.resize(320.0, 260.0).unwrap();
+            p.draw(&f, 2.0).unwrap().0.save(out).unwrap();
+        }
+        let _ = std::fs::remove_file(&store);
+    }
+
+    #[test]
+    fn piano_widget_opens_plays_keys_and_drags() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("widgets/piano");
+        let pkg = widgetpack::load(&dir).unwrap();
+        assert_eq!(pkg.manifest.api, 5);
+        let f = fonts();
+        let mut p = Plugin::load_with(&pkg, None, toml::Table::new()).unwrap();
+        // Starts collapsed as a small pill
+        let (pill, _) = p.draw(&f, 1.0).unwrap();
+        assert_eq!(pill.dimensions(), (104, 34));
+        assert_eq!(p.hit(20.0, 16.0).unwrap(), Hit::Click);
+        // Click pill to open keyboard
+        p.click(20.0, 16.0).unwrap();
+        let (open, _) = p.draw(&f, 1.0).unwrap();
+        assert!(open.width() >= 640 && open.height() > 200, "keyboard opened: {:?}", open.dimensions());
+        // Empty header drags, keys capture pointer
+        assert_eq!(p.hit(5.0, 5.0).unwrap(), Hit::Drag);
+        assert_eq!(p.hit(100.0, 140.0).unwrap(), Hit::Pointer);
+        // Press and release a key
+        p.pointer(0, 100.0, 140.0).unwrap();
+        let (lit, _) = p.draw(&f, 1.0).unwrap();
+        assert_ne!(open.as_raw(), lit.as_raw(), "pressing a key lights it up");
+        p.pointer(2, 100.0, 140.0).unwrap();
+        if let Ok(out) = std::env::var("RWALL_PIANO_PNG") {
+            p.pointer(0, 220.0, 160.0).unwrap();
+            p.draw(&f, 2.0).unwrap().0.save(out).unwrap();
+            p.pointer(2, 220.0, 160.0).unwrap();
+        }
+        // Toggle closes it back to pill
+        assert!(p.toggle().unwrap());
+        let (closed, _) = p.draw(&f, 1.0).unwrap();
+        assert_eq!(closed.dimensions(), (104, 34));
     }
 }

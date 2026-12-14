@@ -10,9 +10,6 @@ mod doc;
 use rwall_core::gpu;
 mod nettime;
 use rwall_core::grade;
-mod note_editor;
-mod notes;
-mod piano;
 mod plugins;
 mod settings;
 use rwall_core::sky;
@@ -21,6 +18,7 @@ mod synth;
 mod update;
 use rwall_core::weather;
 mod widget;
+mod widget_editor;
 mod widgetpack;
 
 use std::path::{Path, PathBuf};
@@ -70,8 +68,8 @@ impl<K> ScreenHit<K> {
     }
 }
 
-/// While the piano is open, the mouse is checked this often (frames are slower).
-const PIANO_POLL: Duration = Duration::from_millis(8);
+/// While an interactive audio widget (e.g. Piano) is active, poll mouse this often.
+const FAST_POLL: Duration = Duration::from_millis(8);
 
 type ImagePaths = [Option<PathBuf>; 4];
 
@@ -135,31 +133,18 @@ struct App {
     dragging: bool,
     hotkey_was_down: bool,
     lapse_key_was_down: bool,
-    // piano
-    piano: piano::Piano,
-    piano_hits: Vec<ScreenHit<piano::HitKind>>,
-    piano_drag: bool,
     pkey_was_down: bool,
-    cfg_piano_open: bool,
-    cfg_sheet: Option<PathBuf>,
     next_input: Instant,
     // widget packages (widgets/<id>, run by plugins.rs)
     plugins: Vec<WidgetRun>,
-    /// the widget being dragged and where it was grabbed (screen px from its corner)
-    plugin_drag: Option<(usize, f32, f32)>,
+    /// the widget being dragged or resized
+    plugin_drag: Option<PluginDrag>,
+    /// next time we check api-5 widget data files for external edits
+    plugin_store_check: Instant,
+    nkey_was_down: bool,
     /// widgets that failed (logged once), and the exact files that failed
     plugin_errors: Vec<String>,
     plugin_failed: Vec<(PathBuf, Option<SystemTime>)>,
-    // sticky notes (notes.rs, stored in notes.json next to wallpaper.toml)
-    notes_file: notes::NotesFile,
-    notes_mtime: Option<SystemTime>,
-    notes_check: Instant,
-    note_runs: Vec<NoteRun>,
-    note_drag: Option<NoteDrag>,
-    note_last_click: Option<(u64, Instant)>,
-    nkey_was_down: bool,
-    notes_dirty: bool,
-    notes_overlay_count: usize,
     /// screens whose desktop is hidden behind windows ([performance] pause_when_covered)
     covered: Vec<bool>,
     /// last frame rate written to the log
@@ -422,30 +407,9 @@ impl App {
             g.set_scale(self.settings.render_scale);
         }
         self.widget_dirty = true;
-        self.sync_piano();
         self.sync_images();
         self.sync_weather();
         self.sync_plugins();
-        self.sync_notes();
-    }
-
-    /// Apply `[piano]`: range and volume always, `open` and `sheet` only when edited.
-    fn sync_piano(&mut self) {
-        let pc = self.settings.piano.clone();
-        self.piano.configure(&pc);        if pc.open != self.cfg_piano_open {
-            self.cfg_piano_open = pc.open;
-            self.piano.set_open(pc.open);
-        }
-        if pc.sheet != self.cfg_sheet {
-            self.cfg_sheet = pc.sheet.clone();
-            if let Some(p) = &pc.sheet {
-                self.piano.load(p);
-            }
-        }
-        if !pc.enabled {
-            self.piano.set_open(false);
-        }
-        self.piano.dirty = true;
     }
 
     /// Start or stop the sound thread for `[sound] enabled`, and tell it what to play:
@@ -612,26 +576,29 @@ impl App {
         }
         self.lapse_key_was_down = hot_t;
         let hot_p = desktop::ctrl_alt(b'P' as u16);
-        if hot_p && !self.pkey_was_down && self.settings.piano.enabled {
-            self.piano.set_open(!self.piano.open);
+        if hot_p && !self.pkey_was_down {
+            if let Some(i) = self.plugins.iter().position(|r| r.pkg_id == "piano") {
+                match self.plugins[i].plugin.toggle() {
+                    Ok(true) => self.draw_plugin(i),
+                    Ok(false) => {}
+                    Err(e) => self.stop_plugin(i, &e),
+                }
+            }
         }
         self.pkey_was_down = hot_p;
         let hot_n = desktop::ctrl_alt(b'N' as u16);
-        if hot_n && !self.nkey_was_down && self.settings.notes.enabled {
-            self.create_new_note(None);
+        if hot_n && !self.nkey_was_down {
+            if let Some(i) = self.plugins.iter().rposition(|r| r.pkg_id == "notes" && r.multiple) {
+                self.spawn_widget_copy(i);
+            }
         }
         self.nkey_was_down = hot_n;
 
         let down = desktop::left_button_down();
-        if self.poll_notes_mouse(down) {
-            self.mouse_was_down = down;
-            return;
-        }
         if self.poll_plugin_mouse(down) {
             self.mouse_was_down = down;
             return;
         }
-        self.poll_piano_mouse(down);
         if down && (!self.mouse_was_down || self.dragging) {
             let (x, y) = desktop::cursor();
             let (fx, fy) = (x as f32, y as f32);
@@ -640,7 +607,7 @@ impl App {
                     let t = ((fx - h.x) / h.w).clamp(0.0, 0.9999) * 1440.0;
                     self.set_preview(Some(t));
                 }
-            } else if let Some(h) = self.hits.iter().find(|h| fx >= h.x && fx < h.x + h.w && fy >= h.y && fy < h.y + h.h) {
+            } else if let Some(h) = self.hits.iter().find(|h| h.contains(fx, fy)) {
                 if desktop::desktop_at(x, y) {
                     match h.kind {
                         widget::HitKind::Live => {
@@ -676,46 +643,6 @@ impl App {
         self.mouse_was_down = down;
     }
 
-    /// Piano: press a key (dragging across keys plays each one) or a button.
-    fn poll_piano_mouse(&mut self, down: bool) {
-        if !down {
-            if self.piano_drag {
-                self.piano_drag = false;
-                self.piano.mouse_up();
-            }
-            return;
-        }
-        let (x, y) = desktop::cursor();
-        let hit = self.piano_hits.iter().find(|h| h.contains(x as f32, y as f32)).map(|h| h.kind);
-        if self.piano_drag {
-            if let Some(piano::HitKind::Key(n)) = hit {
-                self.piano.press(n);
-            }
-            return;
-        }
-        if self.mouse_was_down {
-            return;
-        }
-        let Some(kind) = hit.filter(|_| desktop::desktop_at(x, y)) else { return };
-        match kind {
-            piano::HitKind::Key(n) => {
-                self.piano_drag = true;
-                self.piano.press(n);
-            }
-            piano::HitKind::Toggle => self.piano.set_open(!self.piano.open),
-            piano::HitKind::Open => self.piano.choose_file(),
-            piano::HitKind::Play => self.piano.toggle_play(),
-            piano::HitKind::Speed => self.piano.cycle_speed(),
-            piano::HitKind::Names => self.piano.toggle_names(),
-            piano::HitKind::Loop => self.piano.toggle_loop(),
-            piano::HitKind::Wait => self.piano.toggle_wait(),
-            piano::HitKind::Ear => self.piano.toggle_ear(),
-            piano::HitKind::Level => self.piano.cycle_level(),
-            piano::HitKind::Refer => self.piano.toggle_refer(),
-            piano::HitKind::Replay => self.piano.replay(),
-        }
-    }
-
     /// Parse the Segoe UI fonts if they were released. False if they can't be read.
     fn ensure_fonts(&mut self) -> bool {
         if self.fonts.is_none() {
@@ -733,33 +660,6 @@ impl App {
         }
         self.fonts_used = Instant::now();
         true
-    }
-
-    /// Redraw the piano (or its tab) and place it at the bottom centre of the work area.
-    fn update_piano(&mut self) {
-        self.piano.dirty = false;
-        self.piano_hits.clear();
-        let enabled = self.settings.piano.enabled && !self.monitors.is_empty();
-        let fonts_ok = enabled && self.ensure_fonts();
-        let Some(gpu) = self.gpu.as_mut() else { return };
-        if !fonts_ok {
-            gpu.clear_overlay(gpu::OVERLAY_PIANO);
-            return;
-        }
-        let pc = &self.settings.piano;
-        // fixed at the bottom centre; only the `monitor` setting moves it to another screen
-        let idx = pc.monitor.min(self.monitors.len() - 1);
-        let m = &self.monitors[idx];
-        let (img, hits) = self.piano.draw(self.fonts.as_ref().unwrap(), m.dpi * pc.scale);
-        let (l, _, r, b) = desktop::work_area(m.x + m.w as i32 / 2, m.y + m.h as i32 / 2);
-        let (w, h) = (img.width() as f32, img.height() as f32);
-        let x = ((l + r) as f32 - w) / 2.0;
-        let y = b as f32 - h - pc.margin * m.dpi;
-        gpu.set_overlay(gpu::OVERLAY_PIANO, idx, &img, x - m.x as f32, y - m.y as f32);
-        self.piano_hits = hits
-            .into_iter()
-            .map(|hit| ScreenHit { x: x.round() + hit.x, y: y.round() + hit.y, w: hit.w, h: hit.h, kind: hit.kind })
-            .collect();
     }
 
     fn update_widget(&mut self) {
@@ -819,12 +719,24 @@ impl App {
     }
 }
 
-/// A widget package that is switched on and running.
+/// Active mouse drag on a widget package (move, api-5 resize, or pointer capture).
+enum PluginDrag {
+    Move { idx: usize, grab_x: f32, grab_y: f32 },
+    Resize { idx: usize, start_mx: f32, start_my: f32, start_w: f32, start_h: f32, scale: f32 },
+    Pointer { idx: usize },
+}
+
+/// A widget package instance that is switched on and running.
 struct WidgetRun {
     id: String,
+    /// package folder name (same as `id`, or `cfg.package` for spawned copies)
+    pkg_id: String,
+    multiple: bool,
     plugin: plugins::Plugin,
     /// the module file and its change time, to load it again when it is rebuilt
     module: (PathBuf, Option<SystemTime>),
+    /// last seen mtime of `widgets-data/<id>.txt` (api 5)
+    store_mtime: Option<SystemTime>,
     cfg: config::PluginCfg,
     /// top-left in screen pixels, its last drawing and the scale it was drawn at
     pos: (f32, f32),
@@ -867,12 +779,13 @@ impl App {
         let mut next: Vec<WidgetRun> = Vec::new();
         let mut old = std::mem::take(&mut self.plugins);
         for cfg in wanted {
-            let pkg = match found.iter().find(|p| p.as_ref().is_ok_and(|p| p.id == cfg.id)) {
+            let pkg_id = cfg.package.as_deref().unwrap_or(&cfg.id);
+            let pkg = match found.iter().find(|p| p.as_ref().is_ok_and(|p| p.id == pkg_id)) {
                 Some(Ok(p)) => p.clone(),
                 _ => {
                     if !self.plugin_errors.contains(&cfg.id) {
                         self.plugin_errors.push(cfg.id.clone());
-                        let why = found.iter().filter_map(|p| p.as_ref().err()).find(|e| e.contains(&format!("widget {}:", cfg.id)));
+                        let why = found.iter().filter_map(|p| p.as_ref().err()).find(|e| e.contains(&format!("widget {pkg_id}:")));
                         log(&format!("widget {}: {}", cfg.id, why.map_or("not found in the widgets folder", |s| s.as_str())));
                     }
                     continue;
@@ -884,6 +797,10 @@ impl App {
                 let mut r = old.remove(i);
                 if self.plugin_drag.is_none() && (cfg.x != r.cfg.x || cfg.y != r.cfg.y) {
                     r.pos = self.default_pos(&cfg, next.len());
+                }
+                if self.plugin_drag.is_none() && (cfg.w != r.cfg.w || cfg.h != r.cfg.h) {
+                    r.plugin.set_bounds(cfg.w.unwrap_or(0.0), cfg.h.unwrap_or(0.0));
+                    r.next = Instant::now();
                 }
                 if cfg.scale != r.cfg.scale {
                     r.next = Instant::now();
@@ -899,12 +816,27 @@ impl App {
             if self.plugin_errors.contains(&cfg.id) && old.iter().all(|r| r.id != cfg.id) && self.plugin_failed.contains(&module) {
                 continue; // this exact file failed before: don't try (and log) every reload
             }
-            match plugins::Plugin::load_with(&pkg, self.fonts.clone(), cfg.options.clone()) {
+            let bounds = (cfg.w.unwrap_or(0.0), cfg.h.unwrap_or(0.0));
+            let store_path = widget_editor::store_path(&self.cfg_path, &cfg.id);
+            let store_mtime = mtime(&store_path);
+            match plugins::Plugin::load_instance(&pkg, self.fonts.clone(), cfg.options.clone(), bounds, Some(store_path)) {
                 Ok(plugin) => {
                     log(&format!("widget {}: {} {} started", cfg.id, pkg.manifest.name, pkg.manifest.version));
                     self.plugin_errors.retain(|e| *e != cfg.id);
                     let pos = self.default_pos(&cfg, next.len());
-                    next.push(WidgetRun { id: cfg.id.clone(), plugin, module, cfg, pos, img: None, s: 0.0, next: Instant::now() });
+                    next.push(WidgetRun {
+                        id: cfg.id.clone(),
+                        pkg_id: pkg.id.clone(),
+                        multiple: pkg.manifest.multiple,
+                        plugin,
+                        module,
+                        store_mtime,
+                        cfg,
+                        pos,
+                        img: None,
+                        s: 0.0,
+                        next: Instant::now(),
+                    });
                 }
                 Err(e) => {
                     log(&format!("widget {}: {e}", cfg.id));
@@ -917,12 +849,10 @@ impl App {
         self.plugin_drag = None;
         // overlays follow the list order: redraw all of them in their new slots
         if let Some(gpu) = self.gpu.as_mut() {
-            for slot in FIRST_PLUGIN_OVERLAY..FIRST_PLUGIN_OVERLAY + self.plugins.len() + old.len() + self.notes_overlay_count + 1 {
+            for slot in FIRST_PLUGIN_OVERLAY..FIRST_PLUGIN_OVERLAY + self.plugins.len() + old.len() + 1 {
                 gpu.clear_overlay(slot);
             }
         }
-        self.notes_overlay_count = 0;
-        self.notes_dirty = true;
         for r in &mut self.plugins {
             r.next = Instant::now();
         }
@@ -977,12 +907,10 @@ impl App {
         self.plugin_failed.push(r.module.clone());
         self.plugin_drag = None;
         if let Some(gpu) = self.gpu.as_mut() {
-            for slot in FIRST_PLUGIN_OVERLAY + i..FIRST_PLUGIN_OVERLAY + self.plugins.len() + self.notes_overlay_count + 2 {
+            for slot in FIRST_PLUGIN_OVERLAY + i..FIRST_PLUGIN_OVERLAY + self.plugins.len() + 1 {
                 gpu.clear_overlay(slot);
             }
         }
-        self.notes_overlay_count = 0;
-        self.notes_dirty = true;
         for r in &mut self.plugins[i..] {
             r.next = Instant::now();
         }
@@ -1009,31 +937,77 @@ impl App {
         })
     }
 
-    /// Mouse on widget packages: drag them (when their code says so) or pass clicks to them.
+    /// Mouse on widget packages: drag, resize (api 5), or pass clicks to them.
     /// True when the widgets took the mouse, so nothing below reacts.
     fn poll_plugin_mouse(&mut self, down: bool) -> bool {
         let (cx, cy) = desktop::cursor();
         let (fx, fy) = (cx as f32, cy as f32);
-        if let Some((i, gx, gy)) = self.plugin_drag {
-            if down {
-                let pos = (fx - gx, fy - gy);
-                if self.plugins[i].pos != pos {
-                    self.plugins[i].pos = pos;
-                    // over to another screen: drawn again at that screen's scale
-                    let s = self.monitors[self.monitor_at(pos.0, pos.1)].dpi * self.plugins[i].cfg.scale;
-                    if (s - self.plugins[i].s).abs() > 0.01 {
-                        self.draw_plugin(i);
+        if let Some(drag) = &self.plugin_drag {
+            match *drag {
+                PluginDrag::Move { idx: i, grab_x: gx, grab_y: gy } => {
+                    if down && i < self.plugins.len() {
+                        let pos = (fx - gx, fy - gy);
+                        if self.plugins[i].pos != pos {
+                            self.plugins[i].pos = pos;
+                            // over to another screen: drawn again at that screen's scale
+                            let s = self.monitors[self.monitor_at(pos.0, pos.1)].dpi * self.plugins[i].cfg.scale;
+                            if (s - self.plugins[i].s).abs() > 0.01 {
+                                self.draw_plugin(i);
+                            } else {
+                                self.place_plugin(i);
+                            }
+                        }
                     } else {
-                        self.place_plugin(i);
+                        self.plugin_drag = None;
+                        if i < self.plugins.len() {
+                            self.save_plugin_pos(i);
+                        }
                     }
+                    return true;
                 }
-            } else {
-                self.plugin_drag = None;
-                self.save_plugin_pos(i);
+                PluginDrag::Resize { idx: i, start_mx, start_my, start_w, start_h, scale } => {
+                    if down && i < self.plugins.len() {
+                        let nw = (start_w + (fx - start_mx) / scale).clamp(80.0, 2000.0).round();
+                        let nh = (start_h + (fy - start_my) / scale).clamp(60.0, 2000.0).round();
+                        let (cw, ch) = self.plugins[i].plugin.size();
+                        if (cw - nw).abs() >= 1.0 || (ch - nh).abs() >= 1.0 {
+                            match self.plugins[i].plugin.resize(nw, nh) {
+                                Ok(()) => self.draw_plugin(i),
+                                Err(e) => self.stop_plugin(i, &e),
+                            }
+                        }
+                    } else {
+                        self.plugin_drag = None;
+                        if i < self.plugins.len() {
+                            self.save_plugin_size(i);
+                        }
+                    }
+                    return true;
+                }
+                PluginDrag::Pointer { idx: i } => {
+                    if i >= self.plugins.len() {
+                        self.plugin_drag = None;
+                        return true;
+                    }
+                    let s = self.plugins[i].s.max(0.1);
+                    let (lx, ly) = ((fx - self.plugins[i].pos.0) / s, (fy - self.plugins[i].pos.1) / s);
+                    if down {
+                        match self.plugins[i].plugin.pointer(1, lx, ly) {
+                            Ok(()) => self.draw_plugin(i),
+                            Err(e) => self.stop_plugin(i, &e),
+                        }
+                    } else {
+                        self.plugin_drag = None;
+                        match self.plugins[i].plugin.pointer(2, lx, ly) {
+                            Ok(()) => self.draw_plugin(i),
+                            Err(e) => self.stop_plugin(i, &e),
+                        }
+                    }
+                    return true;
+                }
             }
-            return true;
         }
-        if !down || self.mouse_was_down || self.dragging || self.piano_drag {
+        if !down || self.mouse_was_down || self.dragging {
             return false;
         }
         let Some((i, lx, ly)) = self.plugin_at(fx, fy) else { return false };
@@ -1043,12 +1017,39 @@ impl App {
         let r = &mut self.plugins[i];
         match r.plugin.hit(lx, ly) {
             Ok(plugins::Hit::Drag) => {
-                self.plugin_drag = Some((i, fx - r.pos.0, fy - r.pos.1));
+                self.plugin_drag = Some(PluginDrag::Move { idx: i, grab_x: fx - r.pos.0, grab_y: fy - r.pos.1 });
+                true
+            }
+            Ok(plugins::Hit::Resize) => {
+                let (w, h) = r.plugin.size();
+                let s = r.s.max(0.1);
+                self.plugin_drag = Some(PluginDrag::Resize { idx: i, start_mx: fx, start_my: fy, start_w: w, start_h: h, scale: s });
+                true
+            }
+            Ok(plugins::Hit::Pointer) => {
+                self.plugin_drag = Some(PluginDrag::Pointer { idx: i });
+                match r.plugin.pointer(0, lx, ly) {
+                    Ok(()) => self.draw_plugin(i),
+                    Err(e) => self.stop_plugin(i, &e),
+                }
                 true
             }
             Ok(plugins::Hit::Click) => {
                 match r.plugin.click(lx, ly) {
-                    Ok(()) => self.draw_plugin(i),
+                    Ok(()) => {
+                        let actions = r.plugin.take_actions();
+                        if let Some(p) = r.plugin.store_path() {
+                            r.store_mtime = mtime(p);
+                        }
+                        self.draw_plugin(i);
+                        for act in actions {
+                            match act {
+                                plugins::Action::EditStore => self.open_widget_editor(i),
+                                plugins::Action::SpawnCopy => self.spawn_widget_copy(i),
+                                plugins::Action::CloseSelf => self.close_widget_instance(i),
+                            }
+                        }
+                    }
                     Err(e) => self.stop_plugin(i, &e),
                 }
                 true
@@ -1086,314 +1087,146 @@ impl App {
             Err(e) => log(&format!("widget {id}: can't save its place: {e}")),
         }
     }
-}
 
-/// One rendered sticky note on the desktop.
-struct NoteRun {
-    id: u64,
-    pos: (f32, f32),
-    img: image::RgbaImage,
-    s: f32,
-    hits: Vec<ScreenHit<notes::HitKind>>,
-}
-
-/// Active mouse drag on a sticky note.
-enum NoteDrag {
-    Move { idx: usize, grab_x: f32, grab_y: f32 },
-    Resize { idx: usize, start_mx: f32, start_my: f32, start_w: f32, start_h: f32, scale: f32 },
-}
-
-impl App {
-    fn first_note_overlay(&self) -> usize {
-        FIRST_PLUGIN_OVERLAY + self.plugins.len()
-    }
-
-    fn clear_note_overlays(&mut self) {
-        let base = self.first_note_overlay();
-        if let Some(gpu) = self.gpu.as_mut() {
-            for slot in base..base + self.notes_overlay_count {
-                gpu.clear_overlay(slot);
-            }
-        }
-        self.notes_overlay_count = 0;
-        self.note_runs.clear();
-    }
-
-    /// Load `notes.json` and schedule a redraw whenever `[notes] enabled` or the file changes.
-    fn sync_notes(&mut self) {
-        if !self.settings.notes.enabled || self.gpu.is_none() || self.monitors.is_empty() {
-            self.note_drag = None;
-            self.clear_note_overlays();
-            return;
-        }
-        let p = notes::path(&self.cfg_path);
-        let existed = p.exists();
-        match notes::load(&p) {
-            Ok(mut file) => {
-                // First time enabling notes: create a helpful starter note so something appears right away
-                if !existed && file.notes.is_empty() {
-                    let (x, y) = self.default_note_pos();
-                    file.add_starter(x, y);
-                    if let Err(e) = notes::save(&p, &file) {
-                        log(&format!("notes: {e}"));
-                    }
+    /// Write a resized widget's design size to `[widgets.<id>]` (api 5).
+    fn save_plugin_size(&mut self, i: usize) {
+        let (w, h) = self.plugins[i].plugin.size();
+        let (wi, hi) = (w.round() as i64, h.round() as i64);
+        let id = self.plugins[i].id.clone();
+        let res = std::fs::read_to_string(&self.cfg_path)
+            .map_err(|e| e.to_string())
+            .and_then(|t| t.parse::<toml_edit::DocumentMut>().map_err(|e| e.to_string()))
+            .and_then(|mut d| {
+                doc::set(&mut d, &["widgets", &id, "w"], wi);
+                doc::set(&mut d, &["widgets", &id, "h"], hi);
+                std::fs::write(&self.cfg_path, d.to_string()).map_err(|e| e.to_string())
+            });
+        match res {
+            Ok(()) => {
+                self.cfg_mtime = mtime(&self.cfg_path);
+                let r = &mut self.plugins[i];
+                (r.cfg.w, r.cfg.h) = (Some(wi as f32), Some(hi as f32));
+                if let Some(p) = self.settings.plugins.iter_mut().find(|p| p.id == id) {
+                    (p.w, p.h) = (Some(wi as f32), Some(hi as f32));
                 }
-                self.notes_file = file;
-                self.notes_mtime = mtime(&p);
-                self.notes_dirty = true;
             }
-            Err(e) => log(&format!("notes: {e}")),
+            Err(e) => log(&format!("widget {id}: can't save its size: {e}")),
         }
     }
 
-    fn default_note_pos(&self) -> (f32, f32) {
-        if self.monitors.is_empty() {
-            return (64.0, 64.0);
-        }
-        let m = &self.monitors[0];
-        let (l, t, _, _) = desktop::work_area(m.x + m.w as i32 / 2, m.y + m.h as i32 / 2);
-        let n = self.notes_file.notes.len() as f32;
-        (l as f32 + (48.0 + 28.0 * n) * m.dpi, t as f32 + (48.0 + 28.0 * n) * m.dpi)
+    fn open_widget_editor(&self, i: usize) {
+        let Some(r) = self.plugins.get(i) else { return };
+        self.open_widget_editor_id(&r.id, r.pos);
     }
 
-    fn save_notes_file(&mut self) {
-        let p = notes::path(&self.cfg_path);
-        match notes::save(&p, &self.notes_file) {
-            Ok(()) => self.notes_mtime = mtime(&p),
-            Err(e) => log(&format!("notes: {e}")),
-        }
-    }
-
-    fn redraw_all_notes(&mut self) {
-        self.notes_dirty = false;
-        if !self.settings.notes.enabled || self.gpu.is_none() || self.monitors.is_empty() {
-            self.clear_note_overlays();
-            return;
-        }
-        let Some(fonts) = self.shared_fonts() else { return };
-        let base = self.first_note_overlay();
-        let old_count = self.notes_overlay_count;
-        self.note_runs.clear();
-        let scale_cfg = self.settings.notes.scale;
-        for i in 0..self.notes_file.notes.len() {
-            let note = &self.notes_file.notes[i];
-            let idx = self.monitor_at(note.x, note.y);
-            let m = &self.monitors[idx];
-            let s = m.dpi * scale_cfg;
-            let (img, hits) = notes::draw(&fonts, note, s);
-            let (nx, ny) = (note.x.round(), note.y.round());
-            if let Some(gpu) = self.gpu.as_mut() {
-                gpu.set_overlay(base + i, idx, &img, nx - m.x as f32, ny - m.y as f32);
-            }
-            let screen_hits = hits
-                .into_iter()
-                .map(|h| ScreenHit { x: nx + h.x, y: ny + h.y, w: h.w, h: h.h, kind: h.kind })
-                .collect();
-            self.note_runs.push(NoteRun { id: note.id, pos: (nx, ny), img, s, hits: screen_hits });
-        }
-        let new_count = self.note_runs.len();
-        if let Some(gpu) = self.gpu.as_mut() {
-            for slot in base + new_count..base + old_count {
-                gpu.clear_overlay(slot);
-            }
-        }
-        self.notes_overlay_count = new_count;
-    }
-
-    fn redraw_one_note(&mut self, i: usize) {
-        let Some(fonts) = self.shared_fonts() else { return };
-        if i >= self.notes_file.notes.len() || i >= self.note_runs.len() {
-            self.notes_dirty = true;
-            return;
-        }
-        let note = &self.notes_file.notes[i];
-        let idx = self.monitor_at(note.x, note.y);
-        let m = &self.monitors[idx];
-        let s = m.dpi * self.settings.notes.scale;
-        let (img, hits) = notes::draw(&fonts, note, s);
-        let (nx, ny) = (note.x.round(), note.y.round());
-        let base = self.first_note_overlay();
-        if let Some(gpu) = self.gpu.as_mut() {
-            gpu.set_overlay(base + i, idx, &img, nx - m.x as f32, ny - m.y as f32);
-        }
-        let screen_hits = hits
-            .into_iter()
-            .map(|h| ScreenHit { x: nx + h.x, y: ny + h.y, w: h.w, h: h.h, kind: h.kind })
-            .collect();
-        self.note_runs[i] = NoteRun { id: note.id, pos: (nx, ny), img, s, hits: screen_hits };
-    }
-
-    fn place_note(&mut self, i: usize) {
-        if i >= self.notes_file.notes.len() || i >= self.note_runs.len() {
-            return;
-        }
-        let note = &self.notes_file.notes[i];
-        let (nx, ny) = (note.x.round(), note.y.round());
-        let idx = self.monitor_at(nx, ny);
-        let m = &self.monitors[idx];
-        let s = m.dpi * self.settings.notes.scale;
-        if (s - self.note_runs[i].s).abs() > 0.01 {
-            self.redraw_one_note(i);
-            return;
-        }
-        let base = self.first_note_overlay();
-        if let Some(gpu) = self.gpu.as_mut() {
-            gpu.set_overlay(base + i, idx, &self.note_runs[i].img, nx - m.x as f32, ny - m.y as f32);
-        }
-        // Shift hit areas by the delta — no re-rasterization needed while dragging
-        let (ox, oy) = self.note_runs[i].pos;
-        let (dx, dy) = (nx - ox, ny - oy);
-        for h in &mut self.note_runs[i].hits {
-            h.x += dx;
-            h.y += dy;
-        }
-        self.note_runs[i].pos = (nx, ny);
-    }
-
-    fn open_note_editor(&self, note_id: u64) {
+    fn open_widget_editor_id(&self, id: &str, pos: (f32, f32)) {
         let Ok(exe) = std::env::current_exe() else { return };
         if let Err(e) = std::process::Command::new(exe)
-            .arg("--edit-note")
-            .arg(note_id.to_string())
+            .arg("--edit-widget")
+            .arg(id)
             .arg(&self.cfg_path)
+            .arg(format!("{:.0}", pos.0))
+            .arg(format!("{:.0}", pos.1))
             .spawn()
         {
-            log(&format!("note editor: {e}"));
+            log(&format!("widget {id}: editor: {e}"));
         }
     }
 
-    fn create_new_note(&mut self, near: Option<(f32, f32)>) {
-        let (x, y) = near.map(|(x, y)| (x + 28.0, y + 28.0)).unwrap_or_else(|| self.default_note_pos());
-        let id = self.notes_file.add_note(x, y).id;
-        self.save_notes_file();
-        self.redraw_all_notes();
-        self.open_note_editor(id);
-    }
-
-    /// Bring note `i` to the top of the stack (last overlay drawn) and return its new index.
-    fn raise_note(&mut self, i: usize) -> usize {
-        let last = self.notes_file.notes.len().saturating_sub(1);
-        if i < last {
-            let n = self.notes_file.notes.remove(i);
-            self.notes_file.notes.push(n);
-            self.redraw_all_notes();
-            last
-        } else {
-            i
+    /// Spawn a new copy of a `multiple = true` widget package (`[widgets.<pkg>-<n>]`).
+    fn spawn_widget_copy(&mut self, i: usize) {
+        let Some(r) = self.plugins.get(i) else { return };
+        if !r.multiple {
+            return;
+        }
+        let pkg_id = r.pkg_id.clone();
+        let scale = r.cfg.scale;
+        let (nx, ny) = ((r.pos.0 + 28.0).round(), (r.pos.1 + 28.0).round());
+        let res = std::fs::read_to_string(&self.cfg_path)
+            .map_err(|e| e.to_string())
+            .and_then(|t| t.parse::<toml_edit::DocumentMut>().map_err(|e| e.to_string()))
+            .and_then(|mut d| {
+                let existing = d.get("widgets").and_then(|w| w.as_table());
+                let new_id = (2u32..)
+                    .map(|n| format!("{pkg_id}-{n}"))
+                    .find(|cand| existing.is_none_or(|t| !t.contains_key(cand)))
+                    .unwrap();
+                doc::set(&mut d, &["widgets", &new_id, "package"], pkg_id.as_str());
+                doc::set(&mut d, &["widgets", &new_id, "enabled"], true);
+                doc::set(&mut d, &["widgets", &new_id, "scale"], doc::round3(scale as f64));
+                doc::set(&mut d, &["widgets", &new_id, "x"], nx as i64);
+                doc::set(&mut d, &["widgets", &new_id, "y"], ny as i64);
+                std::fs::write(&self.cfg_path, d.to_string()).map_err(|e| e.to_string())?;
+                Ok(new_id)
+            });
+        match res {
+            Ok(new_id) => {
+                self.cfg_mtime = mtime(&self.cfg_path);
+                self.reload_config();
+                self.open_widget_editor_id(&new_id, (nx, ny));
+            }
+            Err(e) => log(&format!("widget {pkg_id}: can't create new copy: {e}")),
         }
     }
 
-    /// Mouse on sticky notes: move, resize, toggle todos, create/edit/delete notes.
-    fn poll_notes_mouse(&mut self, down: bool) -> bool {
-        if !self.settings.notes.enabled {
-            return false;
+    /// Close/remove a `multiple = true` widget instance (removes copies; disables the last primary).
+    fn close_widget_instance(&mut self, i: usize) {
+        let Some(r) = self.plugins.get(i) else { return };
+        if !r.multiple {
+            return;
         }
-        let (cx, cy) = desktop::cursor();
-        let (fx, fy) = (cx as f32, cy as f32);
-
-        if let Some(drag) = &self.note_drag {
-            match *drag {
-                NoteDrag::Move { idx, grab_x, grab_y } => {
-                    if down && idx < self.notes_file.notes.len() {
-                        let (nx, ny) = (fx - grab_x, fy - grab_y);
-                        if (self.notes_file.notes[idx].x - nx).abs() > 0.5 || (self.notes_file.notes[idx].y - ny).abs() > 0.5 {
-                            self.notes_file.notes[idx].x = nx;
-                            self.notes_file.notes[idx].y = ny;
-                            self.place_note(idx);
-                        }
-                    } else {
-                        self.note_drag = None;
-                        self.save_notes_file();
+        let id = r.id.clone();
+        let pkg_id = r.pkg_id.clone();
+        let is_copy = r.cfg.package.is_some();
+        let others = self.plugins.iter().filter(|o| o.pkg_id == pkg_id && o.id != id).count();
+        let remove = is_copy || others > 0;
+        let res = std::fs::read_to_string(&self.cfg_path)
+            .map_err(|e| e.to_string())
+            .and_then(|t| t.parse::<toml_edit::DocumentMut>().map_err(|e| e.to_string()))
+            .and_then(|mut d| {
+                if remove {
+                    if let Some(t) = d.get_mut("widgets").and_then(|w| w.as_table_mut()) {
+                        t.remove(&id);
                     }
-                    return true;
-                }
-                NoteDrag::Resize { idx, start_mx, start_my, start_w, start_h, scale } => {
-                    if down && idx < self.notes_file.notes.len() {
-                        let nw = (start_w + (fx - start_mx) / scale).clamp(notes::MIN_W, notes::MAX_W).round();
-                        let nh = (start_h + (fy - start_my) / scale).clamp(notes::MIN_H, notes::MAX_H).round();
-                        if (self.notes_file.notes[idx].w - nw).abs() >= 1.0 || (self.notes_file.notes[idx].h - nh).abs() >= 1.0 {
-                            self.notes_file.notes[idx].w = nw;
-                            self.notes_file.notes[idx].h = nh;
-                            self.redraw_one_note(idx);
-                        }
-                    } else {
-                        self.note_drag = None;
-                        self.save_notes_file();
-                    }
-                    return true;
-                }
-            }
-        }
-
-        if !down || self.mouse_was_down || self.dragging || self.piano_drag || self.plugin_drag.is_some() {
-            return false;
-        }
-
-        // Topmost note first
-        let hit = self.note_runs.iter().enumerate().rev().find_map(|(i, run)| {
-            run.hits.iter().find(|h| h.contains(fx, fy)).map(|h| (i, run.id, run.s, h.kind))
-        });
-        let Some((i, note_id, scale, kind)) = hit else { return false };
-        if !desktop::desktop_at(cx, cy) {
-            return false;
-        }
-
-        match kind {
-            notes::HitKind::Move => {
-                let idx = self.raise_note(i);
-                let n = &self.notes_file.notes[idx];
-                self.note_drag = Some(NoteDrag::Move { idx, grab_x: fx - n.x, grab_y: fy - n.y });
-                true
-            }
-            notes::HitKind::Resize => {
-                let idx = self.raise_note(i);
-                let n = &self.notes_file.notes[idx];
-                self.note_drag = Some(NoteDrag::Resize {
-                    idx,
-                    start_mx: fx,
-                    start_my: fy,
-                    start_w: n.w,
-                    start_h: n.h,
-                    scale,
-                });
-                true
-            }
-            notes::HitKind::New => {
-                let pos = self.notes_file.notes.get(i).map(|n| (n.x, n.y));
-                self.create_new_note(pos);
-                true
-            }
-            notes::HitKind::Edit => {
-                self.open_note_editor(note_id);
-                true
-            }
-            notes::HitKind::Delete => {
-                self.notes_file.remove_note(note_id);
-                self.save_notes_file();
-                self.redraw_all_notes();
-                true
-            }
-            notes::HitKind::Todo(todo_idx) => {
-                if self.notes_file.toggle_todo(note_id, todo_idx) {
-                    self.save_notes_file();
-                    self.redraw_one_note(i);
-                }
-                true
-            }
-            notes::HitKind::Body => {
-                let now = Instant::now();
-                let is_double = self
-                    .note_last_click
-                    .is_some_and(|(id, t)| id == note_id && now.duration_since(t) < Duration::from_millis(450));
-                if is_double {
-                    self.note_last_click = None;
-                    self.open_note_editor(note_id);
                 } else {
-                    self.note_last_click = Some((note_id, now));
+                    doc::set(&mut d, &["widgets", &id, "enabled"], false);
                 }
-                true
+                std::fs::write(&self.cfg_path, d.to_string()).map_err(|e| e.to_string())
+            });
+        if remove {
+            let _ = std::fs::remove_file(widget_editor::store_path(&self.cfg_path, &id));
+        }
+        match res {
+            Ok(()) => {
+                self.cfg_mtime = mtime(&self.cfg_path);
+                self.reload_config();
+            }
+            Err(e) => log(&format!("widget {id}: can't close: {e}")),
+        }
+    }
+
+    /// Check api-5 widget data files and open file pickers for external changes.
+    fn poll_plugin_stores(&mut self) {
+        for i in 0..self.plugins.len() {
+            let changed = self.plugins[i]
+                .plugin
+                .store_path()
+                .map(|p| mtime(p))
+                .is_some_and(|m| m != self.plugins[i].store_mtime);
+            if changed {
+                let p_mtime = self.plugins[i].plugin.store_path().and_then(mtime);
+                self.plugins[i].store_mtime = p_mtime;
+                self.plugins[i].plugin.reload_store();
+                self.plugins[i].next = Instant::now();
+            }
+            if self.plugins[i].plugin.poll_picker() {
+                self.plugins[i].next = Instant::now();
             }
         }
+    }
+
+    fn fast_input_needed(&self) -> bool {
+        self.plugin_drag.is_some() || self.plugins.iter().any(|r| r.plugin.has_audio())
     }
 }
 
@@ -1472,7 +1305,6 @@ impl ApplicationHandler for App {
         self.loaded_images = None;
         self.sync_images();
         self.sync_plugins();
-        self.sync_notes();
         self.shown_time = self.target_time(); // start in the right state, no time-lapse at launch
         if self.settings.images.timelapse > 0.0 {
             self.cfg_lapse = self.settings.images.timelapse;
@@ -1586,27 +1418,23 @@ impl ApplicationHandler for App {
                 self.widget_slot = slot;
                 self.widget_dirty = true;
             }
-            // parsed fonts hold every glyph (~80 MB); keep them only while the widget is busy
-            // (and while the piano is open: it redraws on every note)
-            if self.fonts.is_some() && !self.dragging && !self.piano.open && self.note_drag.is_none() && self.fonts_used.elapsed() > Duration::from_secs(10) {
+            // parsed fonts hold every glyph (~80 MB); keep them only while widgets are busy
+            if self.fonts.is_some() && !self.dragging && !self.fast_input_needed() && self.fonts_used.elapsed() > Duration::from_secs(10) {
                 self.fonts = None;
             }
         }
-        // pick up live edits from the note editor window quickly (~300 ms)
-        if self.settings.notes.enabled && self.note_drag.is_none() && now >= self.notes_check {
-            self.notes_check = now + Duration::from_millis(300);
-            let m = mtime(&notes::path(&self.cfg_path));
-            if m != self.notes_mtime {
-                self.sync_notes();
-            }
+        // pick up live edits from `--edit-widget` and file pickers quickly (~300 ms)
+        if !self.plugins.is_empty() && self.plugin_drag.is_none() && now >= self.plugin_store_check {
+            self.plugin_store_check = now + Duration::from_millis(300);
+            self.poll_plugin_stores();
         }
-        // piano: sound must follow the click right away, not wait for the next frame
-        if self.piano.open && now >= self.next_input {
-            self.next_input = now + PIANO_POLL;
+        // interactive audio widgets (e.g. piano): sound must follow the click right away
+        let fast = self.fast_input_needed();
+        if fast && now >= self.next_input {
+            self.next_input = now + FAST_POLL;
             self.poll_input();
-            self.piano.tick(now);
         }
-        let wake = if self.piano.open { self.next_check.min(self.next_input) } else { self.next_check };
+        let wake = if fast { self.next_check.min(self.next_input) } else { self.next_check };
         if self.paused {
             self.last = now;
             el.set_control_flow(ControlFlow::WaitUntil(wake));
@@ -1625,12 +1453,6 @@ impl ApplicationHandler for App {
             self.shown_time = if d.abs() < 0.5 { self.target_time() } else { (self.shown_time + d * (dt * 3.0).min(1.0)).rem_euclid(1440.0) };
             if self.widget_dirty {
                 self.update_widget();
-            }
-            if self.piano.dirty {
-                self.update_piano();
-            }
-            if self.notes_dirty {
-                self.redraw_all_notes();
             }
             self.tick_plugins(now);
             let (rise, set) = self.sun();
@@ -1807,15 +1629,16 @@ fn main() {
     if !cfg_path.exists() {
         let _ = std::fs::write(&cfg_path, config::TEMPLATE);
     }
-    if let Some(pos) = args.iter().position(|a| a == "--edit-note") {
-        let note_id = args.get(pos + 1).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+    if let Some(pos) = args.iter().position(|a| a == "--edit-widget") {
+        let Some(instance_id) = args.get(pos + 1).cloned() else { return };
         let cfg = args
             .get(pos + 2)
             .filter(|a| !a.starts_with("--"))
             .map(PathBuf::from)
             .unwrap_or_else(|| std::env::current_exe().map(|p| p.with_file_name("wallpaper.toml")).unwrap_or("wallpaper.toml".into()));
-        if let Err(e) = note_editor::run(cfg, note_id) {
-            log(&format!("note editor: {e}"));
+        let win_pos = args.get(pos + 3).and_then(|s| s.parse::<f32>().ok()).zip(args.get(pos + 4).and_then(|s| s.parse::<f32>().ok()));
+        if let Err(e) = widget_editor::run(cfg, instance_id, win_pos) {
+            log(&format!("widget editor: {e}"));
         }
         return;
     }
@@ -1911,29 +1734,17 @@ fn main() {
         fonts_used: now,
         plugins: Vec::new(),
         plugin_drag: None,
+        plugin_store_check: now,
+        nkey_was_down: false,
         plugin_errors: Vec::new(),
         plugin_failed: Vec::new(),
-        notes_file: notes::NotesFile::default(),
-        notes_mtime: None,
-        notes_check: now,
-        note_runs: Vec::new(),
-        note_drag: None,
-        note_last_click: None,
-        nkey_was_down: false,
-        notes_dirty: false,
-        notes_overlay_count: 0,
         widget_dirty: true,
         widget_slot: -1,
         hits: Vec::new(),
         mouse_was_down: false,
         dragging: false,
         hotkey_was_down: false,
-        piano: piano::Piano::new(),
-        piano_hits: Vec::new(),
-        piano_drag: false,
         pkey_was_down: false,
-        cfg_piano_open: false,
-        cfg_sheet: None,
         next_input: now,
         started: now,
         closing: false,
@@ -1946,7 +1757,6 @@ fn main() {
         covered: Vec::new(),
         logged_fps: 0,
     };
-    app.sync_piano();
     app.sync_weather();
     // looks for a newer RWall ~4 minutes from now, then once a day ([updates] check)
     update::start(app.cfg_path.clone());
